@@ -1,0 +1,14 @@
+Car Sound Effects Pack (Low Quality) by GGBotNet — OpenGameArt.org
+License: CC0 1.0 (public domain) — https://creativecommons.org/publicdomain/zero/1.0/
+Source: https://opengameart.org/content/car-sound-effects-pack-low-quality
+
+Files used (renamed to lower-case in public/assets/audio/sfx/):
+  Car_Acceleration.ogg        -> car_acceleration.ogg
+  Car_Acceleration_2.ogg      -> car_acceleration_2.ogg
+  Car_Door_Close.ogg          -> car_door_close.ogg
+  Car_Door_Open.ogg           -> car_door_open.ogg
+  Car_Engine_Loop.ogg         -> car_engine_loop.ogg
+  Car_Engine_Loop_2.ogg       -> car_engine_loop_2.ogg
+  Car_Engine_Start_Up.ogg     -> car_engine_start_up.ogg
+  Car_Engine_Turning_Off.ogg  -> car_engine_turning_off.ogg
+  Car_Horn.ogg                -> car_horn.ogg

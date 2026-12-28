@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: driving-license-club
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TIKTOK_EULER_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false

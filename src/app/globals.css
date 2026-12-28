@@ -1,0 +1,244 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Lilita One";
+  src: url("/fonts/LilitaOne-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: #0d0814;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.dlc-root {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 30%, #2a1b44, #0d0814 70%);
+}
+
+/* 9:16 game frame – everything inside scales with the frame height (cqh) */
+.dlc-frame {
+  position: relative;
+  height: min(100dvh, calc(100vw * 16 / 9));
+  aspect-ratio: 9 / 16;
+  container-type: size;
+  overflow: hidden;
+  background: #1b1226;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.6);
+}
+.dlc-frame canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.dlc-ui {
+  position: absolute;
+  inset: 0;
+  font-family: "Lilita One", "Arial Black", Impact, sans-serif;
+  font-size: 1.8cqh;
+  color: #fff;
+  pointer-events: none;
+  letter-spacing: 0.02em;
+}
+.dlc-ui > * {
+  pointer-events: auto;
+}
+
+.dlc-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  background: rgba(20, 14, 32, 0.88);
+  border: 0.18em solid #1b1226;
+  outline: 0.12em solid rgba(255, 255, 255, 0.18);
+  border-radius: 0.9em;
+  padding: 0.35em 0.7em;
+  line-height: 1.1;
+}
+.dlc-dot {
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  border: 0.12em solid #1b1226;
+  flex: none;
+}
+.dlc-icon-btn {
+  width: 2.5em;
+  height: 2.5em;
+  display: grid;
+  place-items: center;
+  border-radius: 0.75em;
+  background: rgba(20, 14, 32, 0.9);
+  border: 0.18em solid #1b1226;
+  outline: 0.12em solid rgba(255, 255, 255, 0.2);
+  font-size: 1em;
+  color: #fff;
+  cursor: pointer;
+}
+.dlc-icon-btn.off {
+  background: rgba(120, 30, 40, 0.92);
+}
+.dlc-icon-btn:active,
+.dlc-btn:active {
+  transform: translateY(0.1em) scale(0.98);
+}
+.dlc-btn {
+  font-family: inherit;
+  font-size: 1em;
+  cursor: pointer;
+  color: #fff;
+  background: linear-gradient(#4b4a60, #2c2b3c);
+  border: 0.2em solid #1b1226;
+  border-radius: 0.8em;
+  padding: 0.5em 1em;
+  box-shadow: 0 0.2em 0 #1b1226;
+  letter-spacing: 0.04em;
+}
+.dlc-btn.play {
+  background: linear-gradient(#ffe45c, #ffb400);
+  color: #1b1226;
+  font-size: 1.9em;
+  padding: 0.35em 1.8em;
+  border-radius: 0.6em;
+  box-shadow: 0 0.14em 0 #8a5a00, 0 0.3em 0.6em rgba(0, 0, 0, 0.45);
+}
+.dlc-btn.green {
+  background: linear-gradient(#53e08a, #1fa355);
+  color: #0c2a17;
+}
+.dlc-btn.red {
+  background: linear-gradient(#ff6b6b, #c62828);
+}
+.dlc-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.dlc-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 1.05em;
+  padding: 0.5em 0.7em;
+  border-radius: 0.7em;
+  border: 0.18em solid #1b1226;
+  background: #fffbe8;
+  color: #1b1226;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.dlc-input:focus {
+  border-color: #1f56c4;
+}
+.dlc-sheet {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 4%;
+  top: 9%;
+  background: #2a2140;
+  border: 0.25em solid #1b1226;
+  outline: 0.15em solid rgba(255, 255, 255, 0.25);
+  border-radius: 1.2em;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 1em 3em rgba(0, 0, 0, 0.6);
+  z-index: 30;
+}
+.dlc-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6em 0.9em;
+  background: #1f56c4;
+  border-bottom: 0.2em solid #1b1226;
+  font-size: 1.25em;
+}
+.dlc-sheet-body {
+  padding: 0.8em 0.9em;
+  overflow-y: auto;
+  flex: 1;
+  -webkit-user-select: text;
+  user-select: text;
+  overscroll-behavior: contain;
+}
+.dlc-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.35em 0.5em;
+  border-radius: 0.7em;
+  background: rgba(255, 255, 255, 0.06);
+  margin-bottom: 0.3em;
+}
+.dlc-row img,
+.dlc-row .ph {
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+  border: 0.14em solid #fff;
+  object-fit: cover;
+  flex: none;
+  background: #55607a;
+  display: grid;
+  place-items: center;
+  font-size: 0.9em;
+}
+.dlc-muted {
+  color: #b9b0d6;
+  font-family: system-ui, sans-serif;
+  font-size: 0.78em;
+  letter-spacing: 0;
+}
+.dlc-logo {
+  text-align: center;
+  line-height: 0.88;
+  text-transform: uppercase;
+  -webkit-text-stroke: 0.16em #1b1226;
+  paint-order: stroke fill;
+  text-shadow: 0 0.12em 0 #1b1226, 0 0.3em 0.5em rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.dlc-range {
+  width: 100%;
+  accent-color: #ffd23c;
+}
+.dlc-diag {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15em 0.8em;
+  font-family: system-ui, sans-serif;
+  font-size: 0.8em;
+  letter-spacing: 0;
+}
+.dlc-diag b {
+  text-align: right;
+  color: #ffd23c;
+}
+@keyframes dlc-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+.dlc-pulse {
+  animation: dlc-pulse 1.4s ease-in-out infinite;
+}

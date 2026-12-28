@@ -1,0 +1,6 @@
+Tractor by jcrown41 (crownjoseph.com) — OpenGameArt.org
+License: CC0 1.0 (public domain, attribution not required) — https://creativecommons.org/publicdomain/zero/1.0/
+Source: https://opengameart.org/content/tractor-png
+
+File used: Tractor.png (front-view red tractor, 944x1130, transparent padding
+trimmed and downscaled) -> public/assets/vehicles/tractor_red.png
