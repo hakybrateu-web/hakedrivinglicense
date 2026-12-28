@@ -135,7 +135,7 @@ export default function GameApp() {
       onUpdate: (v) => {
         const mapped = toViewer(v);
         if (!game.queue.update(mapped) && !v.served) {
-          // Viewer not in local queue yet — keep synced via snapshot/next join
+          game.addViewer(mapped);
         }
       },
       onServedReplay: (v) => game.queue.addServed(toViewer(v)),
@@ -523,7 +523,46 @@ export default function GameApp() {
 
           {/* ---------- in-game bottom bar ---------- */}
           {playing && (
-            <div style={{ position: "absolute", left: "2.5%", right: "2.5%", bottom: "1%", display: "flex", flexDirection: "column", gap: "0.4em" }}>
+            <div style={{ position: "absolute", left: "2.5%", right: "2.5%", bottom: "1%", display: "flex", flexDirection: "column", gap: "0.35em" }}>
+              {/* PNG TikTok Gift Reward Bar (display-only guide; viewers send gifts in TikTok) */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+                  gap: "0.28em",
+                  background: "rgba(20, 13, 31, 0.88)",
+                  border: "0.12em solid rgba(255, 210, 60, 0.45)",
+                  borderRadius: "0.85em",
+                  padding: "0.28em 0.35em",
+                }}
+              >
+                {[
+                  { img: "/assets/gifts/gift_rose.png", title: "1× Rose", desc: "1st in line", color: "#ff6b9d" },
+                  { img: "/assets/gifts/gift_heart.png", title: `${adminSettings.likeThreshold} Likes`, desc: "Skip half line", color: "#4cc9f0" },
+                  { img: "/assets/gifts/gift_gem.png", title: "5× Rose / Gem", desc: "Supercar + #1", color: "#a855f7" },
+                  { img: "/assets/gifts/gift_crown.png", title: "Crown / Big", desc: "VIP Supercar", color: "#ffd23c" },
+                ].map((g) => (
+                  <div
+                    key={g.title}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.25em",
+                      background: "rgba(255,255,255,0.06)",
+                      borderRadius: "0.55em",
+                      padding: "0.2em 0.28em",
+                      minWidth: 0,
+                    }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={g.img} alt={g.title} style={{ width: "1.9em", height: "1.9em", objectFit: "contain", flexShrink: 0 }} />
+                    <div style={{ minWidth: 0, lineHeight: 1.1 }}>
+                      <div style={{ fontSize: "0.62em", color: g.color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{g.title}</div>
+                      <div style={{ fontSize: "0.55em", color: "#eef2ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{g.desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
               <div className="dlc-chip" style={{ justifyContent: "center", textAlign: "center", fontSize: "0.92em" }}>
                 {snap.activeName ? (
                   <span>
@@ -711,9 +750,10 @@ export default function GameApp() {
                       GIFT GUIDE (send via TikTok&apos;s gift button)
                     </div>
                     <div style={{ fontFamily: "system-ui", fontSize: "0.82em", lineHeight: 1.5, letterSpacing: 0 }}>
-                      <div><b>Rose / Small gifts (≤{adminSettings.smallMax}💎):</b> Priority entry boost</div>
-                      <div><b>Medium gifts (≤{adminSettings.mediumMax}💎):</b> Stronger VIP priority</div>
-                      <div><b>Premium gifts (≥{adminSettings.supercarMin}💎):</b> Exclusive supercar reward</div>
+                      <div><b>1× Rose:</b> Immediately skips to 1st in line (Gift VIP)</div>
+                      <div><b>{adminSettings.likeThreshold} Likes:</b> Like Priority (skips ahead of regular viewers)</div>
+                      <div><b>5× Rose / Gem:</b> Exclusive Supercar + 1st in line</div>
+                      <div><b>Crown / Big gifts (≥{adminSettings.supercarMin}💎):</b> Exclusive Supercar + VIP priority</div>
                     </div>
                   </div>
                 )}

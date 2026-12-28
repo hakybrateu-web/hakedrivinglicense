@@ -145,9 +145,13 @@ export class AudioManager {
     jobs.push(
       (async () => {
         try {
-          this.buffers.set("music", await this.fetchBuf("/assets/audio/music/happy_clappy_loop.ogg"));
+          this.buffers.set("music", await this.fetchBuf("/assets/audio/music/happy_clappy_loop.wav"));
         } catch {
-          /* ignore */
+          try {
+            this.buffers.set("music", await this.fetchBuf("/assets/audio/music/happy_clappy_loop.ogg"));
+          } catch {
+            /* ignore */
+          }
         }
       })(),
       (async () => {

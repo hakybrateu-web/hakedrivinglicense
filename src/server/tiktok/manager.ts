@@ -517,8 +517,14 @@ class TikTokManager {
       v.likeBoosted = true;
       if (v.tier > 1) this.setTier(v, 1);
       if (!v.badges.includes("like")) v.badges.push("like");
+      if (!this.queue.includes(v.key)) this.queue.push(v.key);
+      this.sortQueue();
       this.diag.likeBoostsGranted += 1;
       this.emit("like", { key: v.key, likes: v.likes, tier: v.tier, threshold: this.settings.likeThreshold });
+      this.emit("update", v);
+      this.emitSnapshot();
+      this.emitDiagThrottled();
+      return;
     }
     this.emit("update", v);
     this.emitDiagThrottled();
@@ -598,16 +604,24 @@ class TikTokManager {
           if (v.tier > 0) this.setTier(v, 0);
           if (!v.badges.includes("gift")) v.badges.push("gift");
           this.diag.giftsRewarded += 1;
-          const wantsSupercar = totalDiamonds >= this.settings.supercarMin || this.matchesName(name, this.settings.supercarGiftNames);
+          const isRose = this.matchesName(name, this.settings.roseNames);
+          const isFiveRose = isRose && (effRepeat >= 5 || effCombo >= 5 || totalDiamonds >= 5);
+          const wantsSupercar = isFiveRose || totalDiamonds >= this.settings.supercarMin || this.matchesName(name, this.settings.supercarGiftNames);
           if (wantsSupercar && (v.supercarCount ?? 0) < this.settings.maxSupercarsPerViewer) {
             supercar = this.assignSupercar(v);
           }
+          // Ensure they are actually in the waiting queue so they immediately jump to the front.
+          if (!this.queue.includes(v.key)) {
+            this.queue.push(v.key);
+          }
+          this.sortQueue();
         }
         if (supercar) {
           overlay.supercarId = supercar.id;
           overlay.supercarName = supercar.name;
         }
         this.emit("update", v);
+        this.emitSnapshot();
       }
     }
     this.lastGiftOverlay = overlay;
