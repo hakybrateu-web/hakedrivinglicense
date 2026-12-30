@@ -74,6 +74,28 @@ test('E2E: server, sockets, admin API, simulator, portraits', async (t) => {
   });
   assert.equal(badResp.error, 'unauthorized');
 
+  // --- plain-HTTP fallback: feed + admin (works when socket.io is blocked) ---
+  let feed = null;
+  for (let i = 0; i < 12 && !feed?.snap; i += 1) {
+    feed = await (await fetch(`${BASE}/api/feed?cfg=1&seq=0`)).json();
+    if (!feed.snap) await new Promise((r) => setTimeout(r, 300));
+  }
+  assert.ok(feed?.snap, 'feed carries the current snapshot');
+  assert.ok(feed.cfg, 'feed can carry config');
+  assert.ok(Array.isArray(feed.events), 'feed carries events');
+  const httpAdmin = await (await fetch(`${BASE}/api/admin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cmd: 'demoStop' }),
+  })).json();
+  assert.ok(httpAdmin.ok, 'POST /api/admin public command works without token');
+  const httpBad = await (await fetch(`${BASE}/api/admin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cmd: 'simStop', token: 'nope' }),
+  })).json();
+  assert.equal(httpBad.error, 'unauthorized');
+
   await wait(6000);
   assert.ok(got.snap > 30, `snapshots at ~10Hz, got ${got.snap}`);
   assert.ok(got.pjoin > 20, `sim viewers joined, got ${got.pjoin}`);

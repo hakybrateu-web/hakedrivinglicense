@@ -90,11 +90,29 @@ LIVE stream. Tap again to stop. Demo players are always marked `[SIM]` /
 
 ## Sound & music
 
-The game plays a CC0 music loop, a crowd ambience bed and real sound effects
-(joins, gifts, weapon upgrades, hits, explosions, specials, match jingles).
-Browsers require one tap before audio starts — the game shows a
-**TAP ZA ZVUK** hint. Two buttons on the game screen: **🔊** toggles
-effects, **🎵** toggles music/ambience (preferences are remembered).
+The game plays a **procedural war-battle music loop** (taiko drums, war
+horns, military snare — composed in code for this project, CC0), a crowd
+ambience bed and sound effects (joins, gifts, weapon upgrades, hits,
+explosions, specials, match jingles). Browsers require one tap before
+audio starts — the game shows a **TAP ZA ZVUK** hint. Two buttons on the
+game screen: **🔊** toggles effects, **🎵** toggles music/ambience
+(preferences are remembered).
+
+## Networking that survives hostile proxies
+
+The client tries Socket.IO (polling → WebSocket upgrade). If a carrier or
+preview proxy swallows the handshake, the game **automatically switches to
+plain-HTTP** (`GET /api/feed`, `POST /api/admin`) — the same paths that
+already deliver the page. The on-screen chip shows the active channel:
+`NET: POLL ✓` / `NET: WS ✓` / `NET: HTTP ✓` / `NET: OFF`.
+
+## TikTok connection from the game screen
+
+Tap **📡 TIKTOK** on the game page: enter your TikTok username (+ admin PIN,
+default 1234, only the first time) and tap **SPOJI SE**. The answer is the
+real connection result with a friendly Serbian error if it fails
+(not LIVE / signing key / network). The full panel with **🩺 DIJAGNOSTIKA**
+is still available under **🎯 ADMIN**.
 
 ---
 
@@ -203,10 +221,11 @@ Troubleshooting: [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
 - [`phaser`](https://github.com/phaserjs/phaser) — MIT, bundled `vendor/phaser.min.js`.
 - [`socket.io`](https://github.com/socketio/socket.io) — MIT, bundled `vendor/socket.io.min.js`.
 - Russo One font — SIL Open Font License (bundled woff2).
-- Audio (all CC0, licence texts in `public/assets/licenses/`):
-  - *Happy Clappy Loop* — OwlishMedia, OpenGameArt (music loop)
-  - *Scifi City ambient loop* — TinyWorlds, OpenGameArt (crowd ambience)
-  - *Casino Audio* & *Interface Sounds* — Kenney.nl (sound effects)
+- Audio (licence texts in `public/assets/licenses/`):
+  - *War Drum March* — original procedural composition generated for this
+    project (numpy/soundfile, no third-party samples), CC0
+  - *Scifi City ambient loop* — TinyWorlds, OpenGameArt, CC0 (crowd ambience)
+  - *Casino Audio* & *Interface Sounds* — Kenney.nl, CC0 (sound effects)
 - Background arena + commander emblems — original AI-generated artwork created for this project, MIT, no real persons depicted.
 - Reference projects studied (not copied): TikTok-Chat-Reader, TikTokLive (python), k0d1r/, ymetdev/, obulut05/, northoniserhardt/ live-game repos, KayKit assets (not used — all visuals are generated at runtime).
 

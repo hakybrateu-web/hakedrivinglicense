@@ -49,6 +49,38 @@ const game = new GameServer(config.get());
 const tiktok = new TikTokManager();
 const simulator = new Simulator(game);
 game.attachIo(io);
+
+// ------------------------------------------------------------------
+// Plain-HTTP fallback feed — works through any proxy that lets the
+// page itself load (socket.io long-polling is swallowed by some
+// proxies, e.g. carrier/preview gateways).
+// ------------------------------------------------------------------
+let lastSnap = null;
+const eventBuf = []; // {i, ev} sliding window
+let evSeq = 0;
+const origEmit = io.emit.bind(io);
+io.emit = (ev, payload) => {
+  if (ev === 's') lastSnap = payload;
+  else if (ev === 'e' && Array.isArray(payload)) {
+    for (const e of payload) {
+      eventBuf.push({ i: ++evSeq, ev: e });
+      if (eventBuf.length > 500) eventBuf.shift();
+    }
+  }
+  return origEmit(ev, payload);
+};
+
+app.get('/api/feed', (req, res) => {
+  const since = Number(req.query.seq) || 0;
+  const events = [];
+  for (const x of eventBuf) if (x.i > since) events.push(x.ev);
+  const out = { seq: evSeq, snap: lastSnap, events };
+  if (req.query.cfg) {
+    out.cfg = config.publicView();
+    out.tiktok = tiktok.statusView();
+  }
+  res.json(out);
+});
 game.attachTikTok(tiktok);
 game.simulatorRef = simulator;
 
@@ -199,65 +231,81 @@ io.on('connection', (socket) => {
     cb?.({ ok: isAdmin });
   });
 
-  socket.on('admin', ({ cmd, args, token } = {}, cb) => {
-    // ---- public demo controls: affect ONLY the built-in simulator ----
-    if (cmd === 'demoStart') {
-      simulator.start({ viewers: Math.min(120, Math.max(2, Number(args?.viewers) || 40)) });
-      game.pushAnnouncement('DEMO MOD POKRENUT [SIM]', 'match');
-      return cb?.({ ok: true, running: true });
-    }
-    if (cmd === 'demoStop') {
-      simulator.stop();
-      game.pushAnnouncement('DEMO MOD ZAUSTAVLJEN [SIM]', 'match');
-      return cb?.({ ok: true, running: false });
-    }
+  socket.on('admin', ({ cmd, args, token } = {}, cb) => dispatchAdmin({ cmd, args, token }, cb));
+});
 
-    if (!adminTokens.has(String(token)) || adminTokens.get(String(token)) < Date.now()) {
-      cb?.({ error: 'unauthorized' });
-      return;
-    }
-    try {
-      let ok = true;
-      switch (cmd) {
-        case 'connectTiktok': {
-          if (!args?.username || !String(args.username).trim()) {
-            cb?.({ error: 'Unesi TikTok korisničko ime (bez @)' });
-            return;
-          }
-          tiktok.connect(String(args.username))
-            .then((r) => cb?.(r.ok ? { ok: true, state: r.state } : { error: r.error || `status: ${r.state}` }))
-            .catch((e) => cb?.({ error: e.message }));
+// Shared admin command dispatch — used by Socket.IO AND the plain-HTTP
+// fallback (POST /api/admin) so commands work through any proxy.
+function dispatchAdmin({ cmd, args, token } = {}, cb) {
+  // ---- public demo controls: affect ONLY the built-in simulator ----
+  if (cmd === 'demoStart') {
+    simulator.start({ viewers: Math.min(120, Math.max(2, Number(args?.viewers) || 40)) });
+    game.pushAnnouncement('DEMO MOD POKRENUT [SIM]', 'match');
+    return cb?.({ ok: true, running: true });
+  }
+  if (cmd === 'demoStop') {
+    simulator.stop();
+    game.pushAnnouncement('DEMO MOD ZAUSTAVLJEN [SIM]', 'match');
+    return cb?.({ ok: true, running: false });
+  }
+
+  if (!adminTokens.has(String(token)) || adminTokens.get(String(token)) < Date.now()) {
+    cb?.({ error: 'unauthorized' });
+    return;
+  }
+  try {
+    let ok = true;
+    switch (cmd) {
+      case 'connectTiktok': {
+        if (!args?.username || !String(args.username).trim()) {
+          cb?.({ error: 'Unesi TikTok korisničko ime (bez @)' });
           return;
         }
-        case 'diagnose': {
-          tiktok.diagnose().then((r) => cb?.(r)).catch((e) => cb?.({ error: e.message }));
-          return;
-        }
-        case 'disconnectTiktok': game.command('disconnectTiktok'); break;
-        case 'startMatch': game.command('startMatch'); break;
-        case 'pauseMatch': game.command('pauseMatch'); break;
-        case 'resumeMatch': game.command('resumeMatch'); break;
-        case 'restartMatch': game.command('restartMatch'); break;
-        case 'resetScores': game.command('resetScores'); break;
-        case 'resetAll': game.command('resetAll'); break;
-        case 'simStart':
-          simulator.start(args || {});
-          game.pushAnnouncement('SIMULACIJA POKRENUTA [SIM]', 'match');
-          break;
-        case 'simStop':
-          simulator.stop();
-          game.pushAnnouncement('SIMULACIJA ZAUSTAVLJENA [SIM]', 'match');
-          break;
-        case 'simParams': Object.assign(simulator.params, args || {}); break;
-        case 'announce': game.pushAnnouncement(String(args.text || '').slice(0, 90), 'match'); break;
-        case 'snapshot': break; // clients always receive snapshots
-        default: ok = false;
+        tiktok.connect(String(args.username))
+          .then((r) => cb?.(r.ok ? { ok: true, state: r.state } : { error: r.error || `status: ${r.state}` }))
+          .catch((e) => cb?.({ error: e.message }));
+        return;
       }
-      cb?.({ ok });
-    } catch (err) {
-      cb?.({ error: err.message });
+      case 'diagnose': {
+        tiktok.diagnose().then((r) => cb?.(r)).catch((e) => cb?.({ error: e.message }));
+        return;
+      }
+      case 'disconnectTiktok': game.command('disconnectTiktok'); break;
+      case 'startMatch': game.command('startMatch'); break;
+      case 'pauseMatch': game.command('pauseMatch'); break;
+      case 'resumeMatch': game.command('resumeMatch'); break;
+      case 'restartMatch': game.command('restartMatch'); break;
+      case 'resetScores': game.command('resetScores'); break;
+      case 'resetAll': game.command('resetAll'); break;
+      case 'simStart':
+        simulator.start(args || {});
+        game.pushAnnouncement('SIMULACIJA POKRENUTA [SIM]', 'match');
+        break;
+      case 'simStop':
+        simulator.stop();
+        game.pushAnnouncement('SIMULACIJA ZAUSTAVLJENA [SIM]', 'match');
+        break;
+      case 'simParams': Object.assign(simulator.params, args || {}); break;
+      case 'announce': game.pushAnnouncement(String(args.text || '').slice(0, 90), 'match'); break;
+      case 'snapshot': break; // clients always receive snapshots
+      default: ok = false;
     }
+    cb?.({ ok });
+  } catch (err) {
+    cb?.({ error: err.message });
+  }
+}
+
+// HTTP twin of the admin socket — same auth, same commands.
+app.post('/api/admin', (req, res) => {
+  let done = false;
+  dispatchAdmin(req.body || {}, (result) => {
+    done = true;
+    if (!res.headersSent) res.json(result || { ok: true });
   });
+  setTimeout(() => {
+    if (!done && !res.headersSent) res.json({ error: 'komanda istekla (timeout)' });
+  }, 25000);
 });
 
 // ------------------------------------------------------------------

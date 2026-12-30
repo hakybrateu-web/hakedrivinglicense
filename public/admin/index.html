@@ -245,7 +245,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="/vendor/socket.io.min.js?v=24"></script>
+<script src="/vendor/socket.io.min.js?v=25"></script>
 <script>
 let TOKEN = sessionStorage.getItem('adminToken') || '';
 const SP = ['','missile','bulletstorm','thunder','tornado','firelotus','meteor','dragonpalm','healshield','combo'];
@@ -297,17 +297,33 @@ document.getElementById('pin').addEventListener('keyup', (e) => { if (e.key === 
 if (TOKEN) showPanel();
 
 // ---------------- admin commands ----------------
-async function admin(cmd, args) {
-  return new Promise((resolve) => {
-    // commands run over Socket.IO for speed
-    const sock = getSocket();
-    sock.emit('admin', { cmd, args: args || {}, token: TOKEN }, (resp) => {
-      if (resp?.error) toast(resp.error, true);
-      else toast(cmd + ' ✓');
-      refreshState();
-      resolve(resp);
+// Commands go over Socket.IO when connected, plain HTTP otherwise —
+// so the panel works even when a proxy blocks socket.io.
+async function adminRaw(cmd, args) {
+  const sock = getSocket();
+  if (sock && sock.connected) {
+    return new Promise((resolve) => {
+      sock.emit('admin', { cmd, args: args || {}, token: TOKEN }, (resp) => resolve(resp));
     });
-  });
+  }
+  try {
+    const r = await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cmd, args: args || {}, token: TOKEN }),
+    });
+    return await r.json();
+  } catch (e) {
+    return { error: 'mreža nedostupna' };
+  }
+}
+
+async function admin(cmd, args) {
+  const resp = await adminRaw(cmd, args);
+  if (resp?.error) toast(resp.error, true);
+  else toast(cmd + ' ✓');
+  refreshState();
+  return resp;
 }
 
 // ---------------- tiktok connect with honest feedback ----------------
@@ -318,11 +334,10 @@ async function connectTiktok() {
   btn.disabled = true;
   btn.textContent = 'SPOJ...';
   const msg = document.getElementById('ttMsg');
+  msg.style.color = 'var(--warn)';
   msg.textContent = 'Povezujem se na @' + username + '...';
   try {
-    const resp = await new Promise((resolve) => {
-      getSocket().emit('admin', { cmd: 'connectTiktok', args: { username }, token: TOKEN }, resolve);
-    });
+    const resp = await adminRaw('connectTiktok', { username });
     if (resp && resp.ok) {
       toast('POVEZANO ✓  @' + username);
       msg.style.color = 'var(--ok)';
@@ -346,9 +361,7 @@ async function connectTiktok() {
 async function diagnose() {
   const out = document.getElementById('diagResults');
   out.textContent = 'Proveravam mrežu...';
-  const r = await new Promise((resolve) => {
-    getSocket().emit('admin', { cmd: 'diagnose', token: TOKEN }, resolve);
-  });
+  const r = await adminRaw('diagnose');
   if (!r || r.error) { out.textContent = 'Dijagnostika neuspešna: ' + (r?.error || '?'); return; }
   out.innerHTML = r.results
     .map((x) => `${x.ok ? '✅' : '❌'} ${x.name} <span style="color:var(--dim)">(${x.ms}ms${x.error ? ' — ' + x.error : ''})</span>`)
@@ -373,7 +386,7 @@ function friendlyTikTokError(err) {
 let _sock = null;
 function getSocket() {
   if (_sock && _sock.connected) return _sock;
-  _sock = io({ transports: ['websocket', 'polling'] });
+  _sock = io({ transports: ['polling', 'websocket'], upgrade: true, reconnectionDelayMax: 3000 });
   return _sock;
 }
 

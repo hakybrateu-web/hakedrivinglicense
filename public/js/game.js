@@ -5,12 +5,12 @@
 // plays effects.
 // ------------------------------------------------------------------
 
-import { FxLayer } from './fx.js?v=24';
-import { Hud } from './ui.js?v=24';
-import SFX from './sfx.js?v=24';
+import { FxLayer } from './fx.js?v=25';
+import { Hud } from './ui.js?v=25';
+import SFX from './sfx.js?v=25';
 import {
   makeRing, makeGlow, makeCrown, buildAvatarDisc, makeCircle,
-} from './textures.js?v=24';
+} from './textures.js?v=25';
 
 const W = 1080;
 const H = 1920;
@@ -147,6 +147,63 @@ class BattleScene extends Phaser.Scene {
     s.on('disconnect', () => {
       this.hud.viewerLine.setText('VEZA PREKINUTA - REKONEKCIJA...');
     });
+
+    // Some proxies (carrier / preview gateways) swallow socket.io polling
+    // and the handshake hangs silently. If we are not connected shortly
+    // after boot, fall back to plain-HTTP fetching of the same feed —
+    // it works everywhere the page itself loads.
+    setTimeout(() => {
+      if (!this.socket.connected) this.startHttpFallback();
+    }, 5000);
+  }
+
+  async startHttpFallback() {
+    if (this.httpMode || this.socket.connected) return;
+    this.httpMode = true;
+    this.httpSeq = 0;
+    this._setChip?.('NET: HTTP ...', '#ffd23b');
+    try {
+      const d = await (await fetch('/api/feed?cfg=1&seq=0', { cache: 'no-store' })).json();
+      if (this.socket.connected) { this.httpMode = false; return; }
+      if (d.cfg) {
+        window.GAME_CFG = d.cfg || window.GAME_CFG || defaultCfg();
+        this.cfg = window.GAME_CFG;
+        this.hud.cfg = this.cfg;
+        this.hud.setTeamNames(this.cfg);
+        this.hud.rebuildLegend(this.cfg);
+        this.hud.updateViewers(d.tiktok || {});
+      }
+      if (d.snap) { this.snapshot = d.snap; this.hud.updateTop(d.snap, this.cfg); }
+      this.httpSeq = d.seq || 0;
+      this._setChip('NET: HTTP ✓', '#43e97b');
+      this.httpLoop();
+    } catch (e) {
+      this._setChip?.('NET: OFF, POKUSAVAM...', '#ff3b4e');
+      setTimeout(() => this.startHttpFallback(), 2000);
+    }
+  }
+
+  async httpLoop() {
+    while (this.httpMode && !this.socket.connected) {
+      try {
+        const r = await fetch(`/api/feed?seq=${this.httpSeq}`, { cache: 'no-store' });
+        const d = await r.json();
+        if (!this.httpMode || this.socket.connected) break;
+        if (d.snap) {
+          this._lastSnap = Date.now();
+          this.snapshot = d.snap;
+          this.hud.updateTop(d.snap, this.cfg);
+        }
+        for (const ev of d.events || []) this.handleEvent(ev);
+        if (typeof d.seq === 'number') this.httpSeq = d.seq;
+        this._setChip('NET: HTTP ✓', '#43e97b');
+        await new Promise((res) => setTimeout(res, 400));
+      } catch (e) {
+        this._setChip('NET: HTTP RETRY', '#ff3b4e');
+        await new Promise((res) => setTimeout(res, 1500));
+      }
+    }
+    if (this.socket.connected) this.httpMode = false;
   }
 
   applyPortraitVersions(versions) {
@@ -474,7 +531,13 @@ class BattleScene extends Phaser.Scene {
         SFX.gift();
         break;
       }
-      case 'ann': this.hud.announce(ev.text, ev.kind); break;
+      case 'ann': {
+        this.hud.announce(ev.text, ev.kind);
+        // demo state also arrives via announcements (works over plain HTTP)
+        if (/DEMO MOD POKRENUT/.test(ev.text || '')) window.dispatchEvent(new CustomEvent('svv-demo-state', { detail: true }));
+        if (/DEMO MOD ZAUSTAVLJEN/.test(ev.text || '')) window.dispatchEvent(new CustomEvent('svv-demo-state', { detail: false }));
+        break;
+      }
       case 'lb': this.hud.updateLeaderboard(ev.rows); break;
       case 'stats': {
         this.hud.updateViewers({
@@ -756,14 +819,87 @@ window.addEventListener('DOMContentLoaded', () => {
     demoBtn.textContent = on ? '🤖 DEMO ✕' : '🤖 DEMO';
   };
   window.addEventListener('svv-demo-state', (e) => setDemoState(!!e.detail));
+  // Universal admin command: Socket.IO when connected, plain HTTP otherwise —
+  // so DEMO works even when a proxy blocks socket.io entirely.
+  window.svvAdminCmd = (cmd, args, cb) => {
+    const scene = window.__game?.scene?.scenes?.[0];
+    const sock = scene?.socket;
+    if (sock?.connected) {
+      sock.emit('admin', { cmd, args: args || {} }, (r) => cb?.(r));
+      return;
+    }
+    fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cmd, args: args || {} }),
+    }).then((r) => r.json()).then((r) => cb?.(r)).catch(() => cb?.({ error: 'offline' }));
+  };
   if (demoBtn) demoBtn.addEventListener('click', () => {
     SFX.unlock();
     SFX.uiClick();
-    const scene = window.__game?.scene?.scenes?.[0];
-    const sock = scene?.socket || io({ transports: ['polling', 'websocket'] });
     const cmd = demoBtn.classList.contains('active') ? 'demoStop' : 'demoStart';
-    sock.emit('admin', { cmd, args: { viewers: 40 } }, () => {});
+    window.svvAdminCmd(cmd, { viewers: 40 });
+    setDemoState(cmd === 'demoStart');
   });
+
+  // ---- on-page TikTok connect (plain HTTP, no panel needed) ----
+  const ttBtn = document.getElementById('ttBtn');
+  const ttBox = document.getElementById('ttBox');
+  const ttGo = document.getElementById('ttGo');
+  const ttClose = document.getElementById('ttClose');
+  const ttMsg2 = document.getElementById('ttMsg2');
+  const friendlyErr = (m) => {
+    const s = String(m || '');
+    if (/NIJE LIVE|UserOffline|not.*live|FetchIsLive/i.test(s)) return 'Kanal trenutno NIJE LIVE. Pokreni LIVE strim — server proba svakih 15s.';
+    if (/SignError|euler|403|quota/i.test(s)) return 'TikTok potpisivanje blokirano. Besplatan ključ na eulerstream.com → .env → API_KEY= → restart.';
+    if (/ENOTFOUND|TLS|network|socket|ETIMEDOUT|Room ID|fetchRoomId/i.test(s)) return 'Server ne može da priđe TikTok servisima (firewall/VPN/internet).';
+    if (/EnterRoom/i.test(s)) return 'Ne mogu da uđem u sobu. Proveri da je kanal zaista LIVE.';
+    return s.slice(0, 140);
+  };
+  if (ttBtn && ttBox) {
+    ttBtn.addEventListener('click', () => { SFX.unlock(); SFX.uiClick(); ttBox.hidden = !ttBox.hidden; });
+    ttClose?.addEventListener('click', () => { ttBox.hidden = true; });
+    ttGo?.addEventListener('click', async () => {
+      const username = (document.getElementById('ttUser2')?.value || '').trim().replace(/^@/, '');
+      const pin = (document.getElementById('ttPin2')?.value || localStorage.getItem('svv_pin') || '1234').trim();
+      if (!username) {
+        ttMsg2.textContent = 'Unesi TikTok korisničko ime!';
+        ttMsg2.style.color = '#ff3b4e';
+        return;
+      }
+      ttMsg2.textContent = 'Povezujem se na @' + username + '...';
+      ttMsg2.style.color = '#8fa3c8';
+      try {
+        let token = localStorage.getItem('svv_token');
+        if (!token) {
+          const lr = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
+          const lj = await lr.json();
+          if (lj.token) {
+            token = lj.token;
+            localStorage.setItem('svv_token', token);
+            localStorage.setItem('svv_pin', pin);
+          } else {
+            ttMsg2.textContent = 'Pogrešan PIN! (podrazumevano: 1234)';
+            ttMsg2.style.color = '#ff3b4e';
+            return;
+          }
+        }
+        const resp = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd: 'connectTiktok', args: { username }, token }) });
+        const d = await resp.json();
+        if (d.ok) {
+          ttMsg2.textContent = `POVEZANO ✓ @${username} — gledaoci automatski ulaze u arenu.`;
+          ttMsg2.style.color = '#43e97b';
+        } else {
+          const f = friendlyErr(d.error);
+          ttMsg2.textContent = f;
+          ttMsg2.style.color = /NIJE LIVE/.test(f) ? '#ffd23b' : '#ff3b4e';
+        }
+      } catch (e) {
+        ttMsg2.textContent = 'Greška mreže — pokušaj ponovo.';
+        ttMsg2.style.color = '#ff3b4e';
+      }
+    });
+  }
 
   const start = () => {
     new Phaser.Game({

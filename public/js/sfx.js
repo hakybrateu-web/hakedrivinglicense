@@ -2,7 +2,7 @@
 // sfx.js - game audio: music loop, crowd ambience and sound effects.
 //
 // Real audio files (CC0 - see public/assets/licenses/):
-//   assets/audio/music/happy_clappy_loop.ogg   battle music loop
+//   assets/audio/music/war_drum_march.ogg      war battle music loop (procedural, CC0)
 //   assets/audio/ambience/crowd.ogg            live crowd ambience
 //   assets/audio/sfx/*.ogg                     joins, gifts, hits, UI
 //
@@ -28,7 +28,7 @@ const FILES = {
   pop: 'assets/audio/sfx/vehicle_pop.ogg',
   horn: 'assets/audio/sfx/car_horn.ogg',
   slide: 'assets/audio/sfx/paper_slide.ogg',
-  music: 'assets/audio/music/happy_clappy_loop.ogg',
+  music: 'assets/audio/music/war_drum_march.ogg',
   crowd: 'assets/audio/ambience/crowd.ogg',
 };
 
@@ -214,18 +214,18 @@ const SFX = {
   },
 
   // ---------------- high level cues ----------------
-  shoot() { this.play('click', 0.5); },
-  join() { this.play('arrive', 0.8); },
-  kill() { this.play('stamp', 1); },
-  boom() { this.play('pop', 0.9); },
-  thunder() { this.play('pop', 1); this.play('bong', 0.5); },
-  upgrade() { this.play('bell', 0.9); },
-  gift() { this.play('approve', 1); },
-  special() { this.play('horn', 1); },
-  match() { this.play('bong', 1); },
-  win() { this.play('approve', 1); setTimeout(() => this.play('bong', 1), 350); },
-  uiClick() { this.play('select', 0.7); },
-  teamSwitch() { this.play('slide', 1); },
+  shoot() { this.play('click', 0.22); },
+  join() { this.play('arrive', 0.5); },
+  kill() { this.play('stamp', 0.55); },
+  boom() { this.play('pop', 0.6); },
+  thunder() { this.play('pop', 0.75); this.play('bong', 0.3); },
+  upgrade() { this.play('bell', 0.6); },
+  gift() { this.play('approve', 0.7); },
+  special() { this.play('horn', 0.8); },
+  match() { this.play('bong', 0.7); },
+  win() { this.play('approve', 0.8); setTimeout(() => this.play('bong', 0.7), 350); },
+  uiClick() { this.play('select', 0.4); },
+  teamSwitch() { this.play('slide', 0.6); },
 };
 
 export default SFX;
