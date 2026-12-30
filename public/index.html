@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#04060c">
-<title>SAICIC VS VUČIĆ — Battle Arena v2.3</title>
+<title>SAICIC VS VUČIĆ — Battle Arena v2.4</title>
 <style>
   @font-face {
     font-family: 'Russo One';
@@ -88,6 +88,13 @@
     font-family: 'Russo One', Arial, sans-serif; pointer-events: none;
     animation: pulse 1.4s infinite ease-in-out;
   }
+  #netChip {
+    position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+    z-index: 12; padding: 3px 10px; border-radius: 12px;
+    background: rgba(4, 6, 12, 0.8); border: 1px solid #2a3550;
+    color: #8fa3c8; font-size: 11px; letter-spacing: 1px;
+    font-family: 'Russo One', Arial, sans-serif; pointer-events: none;
+  }
   @keyframes pulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
   #loading {
     position: fixed; inset: 0; background: #04060c; z-index: 5;
@@ -107,7 +114,7 @@
 <div id="loading">
   <h1><span class="r">SAICIC</span> VS <span class="b">VUČIĆ</span></h1>
   <div class="bar"><div></div></div>
-  <p>UCITAVANJE ARENE... v2.3</p>
+  <p>UCITAVANJE ARENE... v2.4</p>
 </div>
 <div id="game"></div>
 <div id="fsBtn">⛶</div>
@@ -116,9 +123,10 @@
 <button id="demoBtn" type="button">🤖 DEMO</button>
 <a id="adminBtn" href="/admin/" target="_blank" rel="noopener">🎯 ADMIN</a>
 <div id="sndHint">TAP ZA ZVUK 🎵💥</div>
-<script src="vendor/socket.io.min.js?v=23"></script>
-<script src="vendor/phaser.min.js?v=23"></script>
-<script src="js/game.js?v=23" type="module"></script>
+<div id="netChip">SPAJO...</div>
+<script src="vendor/socket.io.min.js?v=24"></script>
+<script src="vendor/phaser.min.js?v=24"></script>
+<script src="js/game.js?v=24" type="module"></script>
 <script>
   document.getElementById('fsBtn').addEventListener('click', () => {
     const el = document.documentElement;

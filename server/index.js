@@ -32,7 +32,15 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 const app = express();
 app.use(express.json({ limit: '6mb' }));
 const httpServer = createServer(app);
-const io = new Server(httpServer, { cors: { origin: true }, maxHttpBufferSize: 2e6 });
+const io = new Server(httpServer, {
+  cors: { origin: true },
+  maxHttpBufferSize: 2e6,
+  // Short ping cycle: long-poll responses return within ~8s so they
+  // survive mobile-carrier and preview proxies that kill idle requests.
+  pingInterval: 8000,
+  pingTimeout: 6000,
+  upgradeTimeout: 8000,
+});
 
 // ------------------------------------------------------------------
 // Game core
@@ -152,7 +160,7 @@ app.use('/avatars/:file', avatarStaticMiddleware);
 app.use(express.static(path.join(ROOT_DIR, 'public'), {
   setHeaders(res, filePath) {
     if (/\.(html|js|css|json|webmanifest)$/i.test(filePath)) {
-      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Cache-Control', 'no-store');
     } else {
       res.setHeader('Cache-Control', 'public, max-age=3600');
     }

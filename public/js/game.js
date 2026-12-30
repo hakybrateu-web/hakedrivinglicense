@@ -5,12 +5,12 @@
 // plays effects.
 // ------------------------------------------------------------------
 
-import { FxLayer } from './fx.js?v=23';
-import { Hud } from './ui.js?v=23';
-import SFX from './sfx.js?v=23';
+import { FxLayer } from './fx.js?v=24';
+import { Hud } from './ui.js?v=24';
+import SFX from './sfx.js?v=24';
 import {
   makeRing, makeGlow, makeCrown, buildAvatarDisc, makeCircle,
-} from './textures.js?v=23';
+} from './textures.js?v=24';
 
 const W = 1080;
 const H = 1920;
@@ -82,11 +82,32 @@ class BattleScene extends Phaser.Scene {
     this.socket = io({
       transports: ['polling', 'websocket'],
       upgrade: true,
-      reconnectionDelayMax: 4000,
+      reconnectionDelay: 500,
+      reconnectionDelayMax: 2000,
+      timeout: 10000,
     });
     const s = this.socket;
     let errCount = 0;
     s.io.on('reconnect', () => { errCount = 0; });
+
+    // on-screen connection chip — always visible, tells the operator
+    // exactly which transport is active and how fresh the data is
+    const chip = document.getElementById('netChip');
+    const setChip = (t, c) => {
+      if (!chip) return;
+      chip.textContent = t;
+      chip.style.color = c;
+      chip.style.borderColor = c;
+    };
+    setChip('SPAJO...', '#8fa3c8');
+    this._lastSnap = 0;
+    this._setChip = setChip;
+
+    s.on('connect', () => {
+      const t = s.io.engine.transport.name;
+      setChip(t === 'websocket' ? 'NET: WS ✓' : 'NET: POLL ✓', '#43e97b');
+    });
+    s.io.engine.on('upgrade', () => setChip('NET: WS ✓', '#43e97b'));
 
     s.on('connect_error', (err) => {
       errCount += 1;
@@ -94,6 +115,7 @@ class BattleScene extends Phaser.Scene {
       if (errCount >= 2 && s.io.opts.transports.length > 1) {
         s.io.opts.transports = ['polling'];
       }
+      setChip(`NET: OFF (${errCount})`, '#ff3b4e');
       try {
         this.hud.statusLine.setText(`SERVER NE ODGOVARA (${errCount}). POKUSAVAM...`);
         this.hud.statusLine.setColor(0xff3b4e);
@@ -113,6 +135,7 @@ class BattleScene extends Phaser.Scene {
 
     s.on('s', (snap) => {
       this.snapshot = snap;
+      this._lastSnap = Date.now();
       this.hud.updateTop(snap, this.cfg);
     });
 
@@ -497,6 +520,17 @@ class BattleScene extends Phaser.Scene {
   // Per-frame update
   // ----------------------------------------------------------------
   update(time, delta) {
+    // ---- net chip data-freshness check (every ~1s) ----
+    this._chipTimer = (this._chipTimer || 0) + delta;
+    if (this._chipTimer > 1000) {
+      this._chipTimer = 0;
+      const connected = this.socket?.connected;
+      if (connected && this._lastSnap) {
+        const age = Math.round((Date.now() - this._lastSnap) / 1000);
+        if (age > 12) this._setChip(`NET: PODACI STAJE (${age}s)`, '#ff3b4e');
+      }
+    }
+
     // ---- quality auto scaling ----
     this._fpsTimer += delta;
     if (this._fpsTimer > 2500) {
