@@ -1,0 +1,7 @@
+war_drum_march.ogg
+------------------
+Original procedural composition (taiko drums, military snare, war horn
+chords, anvil, sub pad) generated specifically for the SAICIC VS VUCIC
+project with numpy/soundfile. No third-party samples.
+
+License: CC0 1.0 (public domain) — free to use, modify and redistribute.

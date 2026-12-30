@@ -1,0 +1,10 @@
+node_modules/
+data/
+dist/
+public/uploads/
+*.zip
+*.tar.gz
+*.log
+.DS_Store
+.env
+google_drive/

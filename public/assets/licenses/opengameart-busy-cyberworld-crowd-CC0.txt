@@ -1,0 +1,7 @@
+Scifi City - Ambient Loop ("busy cyberworld") by TinyWorlds — OpenGameArt.org
+License: CC0 1.0 (public domain) — https://creativecommons.org/publicdomain/zero/1.0/
+Source: https://opengameart.org/content/scifi-city-ambient-loop
+
+File used: busy_cyberworld.ogg (street/crowd ambience, 29.3s, mono), resampled
+to 44.1 kHz and made seamlessly loopable with a 2-second equal-power
+crossfade -> public/assets/audio/ambience/crowd.ogg

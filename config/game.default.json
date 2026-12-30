@@ -1,0 +1,147 @@
+{
+  "server": {
+    "port": 3000
+  },
+  "admin": {
+    "pin": "1234"
+  },
+  "teams": {
+    "red": {
+      "name": "SAICIC",
+      "portrait": "assets/commander-red.jpg",
+      "color": "#ff3b4e"
+    },
+    "blue": {
+      "name": "VUCIC",
+      "portrait": "assets/commander-blue.jpg",
+      "color": "#2f7bff"
+    }
+  },
+  "match": {
+    "durationSec": 300,
+    "countdownSec": 5,
+    "resultSec": 12,
+    "autoStart": true,
+    "keepProgressBetweenMatches": true,
+    "keepWeaponTierBetweenMatches": true
+  },
+  "combat": {
+    "tickMs": 100,
+    "respawnDelaySec": 5,
+    "baseHp": 100,
+    "hpPerLevel": 25,
+    "catchupMaxBonus": 0.2,
+    "catchupDamageDiff": 0.3,
+    "maxPlayersPerTeam": 90,
+    "arenaWidth": 1080,
+    "arenaHeight": 1920,
+    "battleTop": 360,
+    "battleBottom": 1540,
+    "damageNumbers": true
+  },
+  "autoJoin": true,
+  "autoRespawn": true,
+  "showDamageNumbers": true,
+  "likes": {
+    "threshold": 100,
+    "maxTier": 4,
+    "damageBonusPerTier": 0.15
+  },
+  "progression": {
+    "damageThresholds": [0, 300, 1200, 3000, 6000, 12000, 20000, 32000, 50000, 75000, 110000, 150000],
+    "maxLevel": 15,
+    "sizeBase": 34,
+    "sizePerLevel": 3.2,
+    "sizeMax": 80
+  },
+  "teamSwitch": {
+    "enabled": true,
+    "cooldownSec": 10,
+    "redKeywords": ["saicic", "crveni", "red", "tim saicic", "ekipa saicic"],
+    "blueKeywords": ["vucic", "plavi", "blue", "tim vucic", "ekipa vucic"]
+  },
+  "weapons": [
+    { "id": 0, "key": "pistol",  "name": "PIŠTOLJ",         "damage": 7,  "cooldownMs": 750,  "range": 300, "projectiles": 1, "spreadDeg": 0,  "aoe": 0,  "speed": 520 },
+    { "id": 1, "key": "rifle",   "name": "PUŠKA",           "damage": 6,  "cooldownMs": 700,  "range": 330, "projectiles": 1, "spreadDeg": 0,  "aoe": 0,  "speed": 560 },
+    { "id": 2, "key": "shotgun", "name": "SAČMARICA",       "damage": 3,  "cooldownMs": 950,  "range": 250, "projectiles": 3, "spreadDeg": 22, "aoe": 0,  "speed": 500 },
+    { "id": 3, "key": "dual",    "name": "DVA PIŠTOLJA",    "damage": 4,  "cooldownMs": 760,  "range": 310, "projectiles": 2, "spreadDeg": 10, "aoe": 0,  "speed": 540 },
+    { "id": 4, "key": "assault", "name": "JURIŠNA PUŠKA",   "damage": 8,  "cooldownMs": 520,  "range": 390, "projectiles": 1, "spreadDeg": 0,  "aoe": 0,  "speed": 620 },
+    { "id": 5, "key": "laser",   "name": "LASER",           "damage": 13, "cooldownMs": 700,  "range": 480, "projectiles": 1, "spreadDeg": 0,  "aoe": 0,  "speed": 900 },
+    { "id": 6, "key": "rocket",  "name": "RAKETOBACAČ",     "damage": 26, "cooldownMs": 1400, "range": 430, "projectiles": 1, "spreadDeg": 0,  "aoe": 70, "speed": 420 },
+    { "id": 7, "key": "barrage", "name": "RAKETE NAVEZ",    "damage": 20, "cooldownMs": 1500, "range": 520, "projectiles": 3, "spreadDeg": 26, "aoe": 50, "speed": 460 },
+    { "id": 8, "key": "storm",   "name": "OLUJA GROMOVA",   "damage": 24, "cooldownMs": 1200, "range": 560, "projectiles": 3, "spreadDeg": 30, "aoe": 60, "speed": 480 }
+  ],
+  "gifts": {
+    "maxTier": 8,
+    "byName": {
+      "rose":         { "tier": 2, "special": null },
+      "finger heart": { "tier": 3, "special": null },
+      "gg":           { "tier": 1, "special": null },
+      "perfume":      { "tier": 4, "special": null },
+      "corgi":        { "tier": 5, "special": null },
+      "money gun":    { "tier": 6, "special": "bulletstorm" },
+      "dancing penguin": { "tier": 7, "special": "missile" },
+      "universe":     { "tier": 8, "special": "combo" },
+      "lion":         { "tier": 8, "special": "firelotus" },
+      "tiktoker":     { "tier": 8, "special": "dragonpalm" }
+    },
+    "byDiamonds": [
+      { "minDiamonds": 1,    "tier": 2, "special": null },
+      { "minDiamonds": 10,   "tier": 4, "special": null },
+      { "minDiamonds": 30,   "tier": 5, "special": null },
+      { "minDiamonds": 60,   "tier": 6, "special": "bulletstorm" },
+      { "minDiamonds": 100,  "tier": 6, "special": "missile" },
+      { "minDiamonds": 200,  "tier": 7, "special": "missile" },
+      { "minDiamonds": 350,  "tier": 7, "special": "thunder" },
+      { "minDiamonds": 500,  "tier": 8, "special": "thunder" },
+      { "minDiamonds": 800,  "tier": 8, "special": "meteor" },
+      { "minDiamonds": 1200, "tier": 8, "special": "tornado" },
+      { "minDiamonds": 2000, "tier": 8, "special": "firelotus" },
+      { "minDiamonds": 5000, "tier": 8, "special": "combo" }
+    ],
+    "legend": [
+      { "special": "missile",    "name": "🚀 RAKETE",        "minDiamonds": 100 },
+      { "special": "bulletstorm","name": "⚡ OLUJA METAKA",  "minDiamonds": 60 },
+      { "special": "thunder",    "name": "🌩 GRMLJAVINA",    "minDiamonds": 350 },
+      { "special": "tornado",    "name": "🌪 TORNADO",       "minDiamonds": 1200 },
+      { "special": "firelotus",  "name": "🔥 VATRENI LOTOS", "minDiamonds": 2000 },
+      { "special": "meteor",     "name": "☄ METEORI",       "minDiamonds": 800 },
+      { "special": "dragonpalm", "name": "🐉 ZMAJEV ŠAP",    "minDiamonds": 1000 },
+      { "special": "healshield", "name": "🛡 LEČENJE & ŠTIT","minDiamonds": 150 }
+    ]
+  },
+  "specials": {
+    "missile":     { "name": "RAKETE",         "color": "#ffb347", "durationMs": 2600, "strikes": 6,  "damage": 45,  "aoe": 60 },
+    "bulletstorm": { "name": "OLUJA METAKA",   "color": "#ffd23b", "durationMs": 6000, "strikes": 0,  "damage": 0,   "aoe": 0 },
+    "thunder":     { "name": "GRMLJAVINA",     "color": "#8ecbff", "durationMs": 3000, "strikes": 8,  "damage": 40,  "aoe": 90 },
+    "tornado":     { "name": "TORNADO",        "color": "#b7f7ff", "durationMs": 4500, "strikes": 0,  "damage": 16,  "aoe": 300 },
+    "firelotus":   { "name": "VATRENI LOTOS",  "color": "#ff7a3b", "durationMs": 2500, "strikes": 1,  "damage": 130, "aoe": 240 },
+    "meteor":      { "name": "METEORI",        "color": "#ff5b3b", "durationMs": 4000, "strikes": 10, "damage": 50,  "aoe": 110 },
+    "dragonpalm":  { "name": "ZMAJEV ŠAP",     "color": "#ff9a3b", "durationMs": 2200, "strikes": 1,  "damage": 70,  "aoe": 90 },
+    "healshield":  { "name": "LEČENJE & ŠTIT", "color": "#7bff9a", "durationMs": 4000, "strikes": 0,  "damage": 0,   "aoe": 0 },
+    "combo":       { "name": "KOMBO NAPAD",    "color": "#ff3b6b", "durationMs": 8000, "strikes": 0,  "damage": 0,   "aoe": 0 }
+  },
+  "perf": {
+    "quality": "auto",
+    "snapshotHz": 10,
+    "maxShotsPerTick": 60,
+    "maxDamageNumbersPerTick": 30
+  },
+  "simulator": {
+    "enabled": true,
+    "names": [
+      "Miki_888", "Luna", "StoleBG", "Dzoni", "Aleksa", "Vlada", "Mila", "Bane",
+      "Kica", "Relja", "NikolaP", "JelenaS", "MarkoV", "Tijana", "Cile", "Zorana",
+      "Pedja", "IvanaK", "Boca", "Laki", "Seka", "Gox", "Nesa", "Mina", "Rile",
+      "Cupo", "Tanja", "Vule", "Biba", "Ace", "Munja", "Gile", "Sanja", "Paja"
+    ],
+    "gifts": [
+      { "name": "Rose",       "diamonds": 1 },
+      { "name": "Finger Heart", "diamonds": 5 },
+      { "name": "Perfume",    "diamonds": 20 },
+      { "name": "Money Gun",  "diamonds": 100 },
+      { "name": "Dancing Penguin", "diamonds": 299 },
+      { "name": "Universe",   "diamonds": 3499 }
+    ]
+  }
+}
