@@ -147,7 +147,17 @@ app.get('/api/state', authMiddleware, (req, res) => {
 // Static files
 // ------------------------------------------------------------------
 app.use('/avatars/:file', avatarStaticMiddleware);
-app.use(express.static(path.join(ROOT_DIR, 'public'), { maxAge: '1h' }));
+// HTML/JS/CSS always revalidate (etag) so updates show instantly;
+// heavy binary assets (fonts, images, audio) cache for an hour.
+app.use(express.static(path.join(ROOT_DIR, 'public'), {
+  setHeaders(res, filePath) {
+    if (/\.(html|js|css|json|webmanifest)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+    }
+  },
+}));
 
 // ------------------------------------------------------------------
 // Socket.IO
