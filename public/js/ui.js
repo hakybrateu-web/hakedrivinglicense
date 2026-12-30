@@ -3,7 +3,7 @@
 // power leaderboard, gift legend, match results overlay.
 // ------------------------------------------------------------------
 
-import { makePanel, makeCircle, makeRing } from './textures.js?v=25';
+import { makePanel, makeCircle, makeRing } from './textures.js?v=26';
 
 const FONT = 'Russo One, Arial, sans-serif';
 
@@ -48,31 +48,41 @@ export class Hud {
     const topH = 300;
 
     // Team panels
-    this.redPanel = scene.add.image(12, 12, 'panel_red').setOrigin(0, 0).setDisplaySize(W / 2 - 70, 150).setDepth(this.d).setAlpha(0.95);
-    this.bluePanel = scene.add.image(W / 2 + 58, 12, 'panel_blue').setOrigin(0, 0).setDisplaySize(W / 2 - 70, 150).setDepth(this.d).setAlpha(0.95);
+    this.redPanel = scene.add.image(12, 12, 'panel_red').setOrigin(0, 0).setDisplaySize(W / 2 - 70, 176).setDepth(this.d).setAlpha(0.95);
+    this.bluePanel = scene.add.image(W / 2 + 58, 12, 'panel_blue').setOrigin(0, 0).setDisplaySize(W / 2 - 70, 176).setDepth(this.d).setAlpha(0.95);
 
-    this.redPortrait = scene.add.image(95, 90, 'cmd_red').setDepth(this.d + 1).setDisplaySize(120, 120);
-    this.bluePortrait = scene.add.image(W - 95, 90, 'cmd_blue').setDepth(this.d + 1).setDisplaySize(120, 120);
-    const ringR = scene.add.image(95, 90, 'hud_ring').setDepth(this.d + 2).setDisplaySize(132, 132).setTint(0xff3b4e);
-    const ringB = scene.add.image(W - 95, 90, 'hud_ring').setDepth(this.d + 2).setDisplaySize(132, 132).setTint(0x2f7bff);
-    scene.tweens.add({ targets: [ringR, ringB], scale: '*=1.0', alpha: { from: 0.9, to: 0.55 }, duration: 900, yoyo: true, repeat: -1 });
+    // Real commander portraits (circular crops of the supplied photos)
+    // with glow, team ring and crown decorations outside the photo.
+    const py = 100;
+    const glowR = scene.add.image(100, py, 'glow_red').setDepth(this.d).setDisplaySize(210, 210).setAlpha(0.4);
+    const glowB = scene.add.image(W - 100, py, 'glow_blue').setDepth(this.d).setDisplaySize(210, 210).setAlpha(0.4);
+    scene.tweens.add({ targets: [glowR, glowB], alpha: { from: 0.28, to: 0.5 }, scale: { from: 0.96, to: 1.05 }, duration: 1100, yoyo: true, repeat: -1 });
+    this.redPortrait = scene.add.image(100, py, 'cmd_red_round').setDepth(this.d + 1).setDisplaySize(150, 150);
+    this.bluePortrait = scene.add.image(W - 100, py, 'cmd_blue_round').setDepth(this.d + 1).setDisplaySize(150, 150);
+    const ringR = scene.add.image(100, py, 'hud_ring').setDepth(this.d + 2).setDisplaySize(164, 164).setTint(0xff3b4e);
+    const ringB = scene.add.image(W - 100, py, 'hud_ring').setDepth(this.d + 2).setDisplaySize(164, 164).setTint(0x2f7bff);
+    scene.tweens.add({ targets: [ringR, ringB], alpha: { from: 0.95, to: 0.55 }, duration: 900, yoyo: true, repeat: -1 });
+    scene.add.image(100, py - 92, 'crown').setDepth(this.d + 3).setDisplaySize(64, 44).setTint(0xffd23b);
+    scene.add.image(W - 100, py - 92, 'crown').setDepth(this.d + 3).setDisplaySize(64, 44).setTint(0xffd23b);
 
-    this.redName = this._text(scene, 190, 30, this.cfg.teams.red.name, '#ff6577', 40, { x: 0 });
-    this.blueName = this._text(scene, W - 190, 30, this.cfg.teams.blue.name, '#65a0ff', 40, { x: 1 });
-    this.redKos = this._text(scene, 190, 82, '0 KO', '#ffffff', 34, { x: 0 });
-    this.blueKos = this._text(scene, W - 190, 82, '0 KO', '#ffffff', 34, { x: 1 });
-    this.redCount = this._text(scene, 190, 126, '0 IGRAČA', '#ffb3ab', 24, { x: 0 });
-    this.blueCount = this._text(scene, W - 190, 126, '0 IGRAČA', '#a9c4ff', 24, { x: 1 });
+    this.redName = this._text(scene, 196, 26, this.cfg.teams.red.name, '#ff6577', 42, { x: 0 });
+    this.blueName = this._text(scene, W - 196, 26, this.cfg.teams.blue.name, '#65a0ff', 42, { x: 1 });
+    this.redSub = this._text(scene, 196, 66, 'RED TEAM', '#ff9aa5', 20, { x: 0 });
+    this.blueSub = this._text(scene, W - 196, 66, 'BLUE TEAM', '#9cc2ff', 20, { x: 1 });
+    this.redKos = this._text(scene, 196, 102, '0 KO', '#ffffff', 34, { x: 0 });
+    this.blueKos = this._text(scene, W - 196, 102, '0 KO', '#ffffff', 34, { x: 1 });
+    this.redCount = this._text(scene, 196, 146, '0 IGRAČA', '#ffb3ab', 24, { x: 0 });
+    this.blueCount = this._text(scene, W - 196, 146, '0 IGRAČA', '#a9c4ff', 24, { x: 1 });
 
     // Center column: timer + match number + VS
-    this.centerPanel = scene.add.image(W / 2, 12, 'panel_dark').setOrigin(0, 0).setDisplaySize(118, 168).setDepth(this.d);
+    this.centerPanel = scene.add.image(W / 2, 12, 'panel_dark').setOrigin(0, 0).setDisplaySize(118, 190).setDepth(this.d);
     this.timer = this._text(scene, W / 2, 26, '5:00', '#ffd23b', 46, { x: 0.5 });
-    this.matchNo = this._text(scene, W / 2, 84, 'MEČ 1', '#8fa3c8', 20, { x: 0.5 });
-    this.vs = this._text(scene, W / 2, 112, 'VS', '#ffffff', 40, { x: 0.5 });
+    this.matchNo = this._text(scene, W / 2, 88, 'MEČ 1', '#8fa3c8', 20, { x: 0.5 });
+    this.vs = this._text(scene, W / 2, 120, 'VS', '#ffffff', 40, { x: 0.5 });
     this.vs.setColor('#ffd23b');
 
     // tug-of-war score bar
-    const barY = 190;
+    const barY = 214;
     scene.add.image(W / 2 - 250, barY, 'panel_dark').setOrigin(0.5).setDisplaySize(500, 30).setDepth(this.d);
     this.tugRed = scene.add.rectangle(W / 2 - 250, barY, 0, 20, 0xff3b4e).setOrigin(0.5).setDepth(this.d + 1);
     this.tugBlue = scene.add.rectangle(W / 2 + 250, barY, 0, 20, 0x2f7bff).setOrigin(0.5).setDepth(this.d + 1);
@@ -80,8 +90,8 @@ export class Hud {
     this.tugBlueLabel = this._text(scene, W / 2 + 250, barY, '0', '#a9c4ff', 18, { x: 0.5, y: 0.5 });
 
     // viewers + status line
-    this.statusLine = this._text(scene, W / 2, 236, 'SPAJANJE...', '#8fa3c8', 22, { x: 0.5 });
-    this.viewerLine = this._text(scene, W / 2, 266, '', '#c6d4f0', 20, { x: 0.5 });
+    this.statusLine = this._text(scene, W / 2, 252, 'SPAJANJE...', '#8fa3c8', 22, { x: 0.5 });
+    this.viewerLine = this._text(scene, W / 2, 280, '', '#c6d4f0', 20, { x: 0.5 });
   }
 
   _buildBottom(scene) {
@@ -265,6 +275,35 @@ export class Hud {
     if (!text) return;
     this.annQueue.push({ text, kind });
     if (!this.annActive) this._nextAnnouncement();
+  }
+
+  // ----------------------------------------------------------------
+  // Idle attract mode: animated waiting screen when the arena is empty
+  // ----------------------------------------------------------------
+  showIdle(on) {
+    const scene = this.scene;
+    if (on && !this.idleGroup) {
+      const g = scene.add.container(0, 0).setDepth(this.d + 60);
+      const dim = scene.add.rectangle(this.W / 2, this.H / 2, this.W, this.H, 0x04060c, 0.55);
+      const ring1 = scene.add.image(this.W / 2, this.H * 0.40, 'hud_ring').setDisplaySize(300, 300).setTint(0xff3b4e);
+      const ring2 = scene.add.image(this.W / 2, this.H * 0.40, 'hud_ring').setDisplaySize(300, 300).setTint(0x2f7bff);
+      const title = this._text(scene, this.W / 2, this.H * 0.40, 'ČEKAJU GLEDAOCI...', '#ffd23b', 54, { x: 0.5, y: 0.5 });
+      const sub = this._text(scene, this.W / 2, this.H * 0.48, 'POŠALJI ❤️ NA LIVE I UĐI U ARENU', '#c6d4f0', 26, { x: 0.5, y: 0.5 });
+      const sub2 = this._text(scene, this.W / 2, this.H * 0.53, 'SAICIC = CRVENI  ·  VUCIC = PLAVI', '#8fa3c8', 22, { x: 0.5, y: 0.5 });
+      g.add([dim, ring1, ring2, title, sub, sub2]);
+      this.idleGroup = g;
+      this.idleTweens = [
+        scene.tweens.add({ targets: ring1, scale: { from: 0.9, to: 1.25 }, alpha: { from: 0.8, to: 0.15 }, duration: 1400, yoyo: true, repeat: -1 }),
+        scene.tweens.add({ targets: ring2, scale: { from: 1.25, to: 0.9 }, alpha: { from: 0.15, to: 0.8 }, duration: 1400, yoyo: true, repeat: -1 }),
+        scene.tweens.add({ targets: title, alpha: { from: 1, to: 0.55 }, duration: 900, yoyo: true, repeat: -1 }),
+      ];
+      g.setVisible(false);
+    }
+    if (this.idleGroup) {
+      const vis = !!on;
+      this.idleGroup.setVisible(vis);
+      for (const t of this.idleTweens) t.paused = !vis;
+    }
   }
 
   _nextAnnouncement() {

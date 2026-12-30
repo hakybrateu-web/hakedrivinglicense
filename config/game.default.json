@@ -7,12 +7,12 @@
   },
   "teams": {
     "red": {
-      "name": "SAIČIĆ",
+      "name": "SAICIC",
       "portrait": "assets/commander-red.jpg",
       "color": "#ff3b4e"
     },
     "blue": {
-      "name": "VUČIĆ",
+      "name": "VUCIC",
       "portrait": "assets/commander-blue.jpg",
       "color": "#2f7bff"
     }

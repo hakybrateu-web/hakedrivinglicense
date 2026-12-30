@@ -221,7 +221,7 @@ export function makeShieldBubble(scene, key) {
 
 /** Circular avatar texture: draws a source texture inside a circle
  *  using a plain canvas (works with both CANVAS and WEBGL renderers). */
-export function buildAvatarDisc(scene, key, imageKeyOrUrl, size, teamColor) {
+export function buildAvatarDisc(scene, key, imageKeyOrUrl, size, teamColor, initials) {
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -250,18 +250,25 @@ export function buildAvatarDisc(scene, key, imageKeyOrUrl, size, teamColor) {
     ctx.arc(size / 2, size / 2, size / 2 - ctx.lineWidth / 2, 0, Math.PI * 2);
     ctx.stroke();
   } else {
-    // fallback: flat team disc with a subtle person silhouette
+    // fallback: team disc with the viewer's initials (clean generated avatar)
     ctx.fillStyle = '#' + teamColor.toString(16).padStart(6, '0');
     ctx.beginPath();
     ctx.arc(size / 2, size / 2, size / 2 - 1, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.32)';
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
     ctx.beginPath();
     ctx.arc(size / 2, size * 0.38, size * 0.18, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
     ctx.arc(size / 2, size * 0.84, size * 0.3, 0, Math.PI * 2);
     ctx.fill();
+    if (initials) {
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.font = `700 ${Math.round(size * 0.42)}px Arial, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(initials.slice(0, 2), size / 2, size / 2 + size * 0.02);
+    }
   }
 
   scene.textures.addCanvas(key, canvas);

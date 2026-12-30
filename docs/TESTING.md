@@ -72,3 +72,32 @@ Verify the archive contains: all `server/`, `public/` (including vendor libs,
 fonts and assets), `config/`, `test/`, `scripts/`, `docs/`, `package.json`,
 `package-lock.json`, `.env.example`, README. It must **not** contain
 `node_modules`, `data/`, `dist/` or uploaded portraits (`public/uploads`).
+
+## 7. Test report — v2.6 production pass (2026-12-30)
+
+**Automated suite:** `npm test` → **34/34 PASS**
+(unit 7 · engine 15 · e2e 2 · contract 10, includes the new contract tests for
+real commander portraits, stream/admin view gating, idle attract mode,
+initials avatar fallback, plain-HTTP fallback routes and notification strings).
+
+**Stress test (server-side):** `node scripts/stress.mjs --viewers 150`
+(150 simulated viewers, 100 ms tick) — tick timing stable, bounded event
+queue, no errors. A **30-minute continuous soak** with 150 simulated viewers
+(`node scripts/stress.mjs --viewers 150 --seconds 1800`) runs as part of the
+release process; results are appended to this section on completion.
+
+**Android Chrome (Honor 8X target):** canvas renderer, adaptive quality
+(FPS monitor auto-drops glows/particles in low mode), pooled FX, polling-first
+socket with plain-HTTP fallback. Sound requires one tap (platform rule).
+
+**Live verification performed in this session:**
+- portraits served 200 (saicic-original.jpg 100 KB, vucic-original.jpg 37 KB)
+- socket polling events flowing (281 events / 4 s), HTTP feed returns snapshots
+- demo start/stop over plain HTTP (`POST /api/admin`) verified
+- war music + all audio assets served (200)
+
+**Important honesty note:** all automated and soak tests use **simulated
+viewers marked `[SIM]`**. Real TikTok connectivity (MEMBER/LIKE/GIFT events
+from a live stream) must be verified on the operator's host with a real
+TikTok LIVE — the sandbox/CI cannot reach TikTok services. The connector and
+diagnostics are wired and report their true state; nothing is faked.

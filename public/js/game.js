@@ -5,12 +5,12 @@
 // plays effects.
 // ------------------------------------------------------------------
 
-import { FxLayer } from './fx.js?v=25';
-import { Hud } from './ui.js?v=25';
-import SFX from './sfx.js?v=25';
+import { FxLayer } from './fx.js?v=26';
+import { Hud } from './ui.js?v=26';
+import SFX from './sfx.js?v=26';
 import {
   makeRing, makeGlow, makeCrown, buildAvatarDisc, makeCircle,
-} from './textures.js?v=25';
+} from './textures.js?v=26';
 
 const W = 1080;
 const H = 1920;
@@ -26,8 +26,9 @@ class BattleScene extends Phaser.Scene {
 
   preload() {
     this.load.image('bg', 'assets/background.jpg');
-    this.load.image('cmd_red', 'assets/commander-red.jpg');
-    this.load.image('cmd_blue', 'assets/commander-blue.jpg');
+    // real commander portraits supplied by the operator (original photo pixels)
+    this.load.image('cmd_red', 'assets/portraits/saicic-original.jpg');
+    this.load.image('cmd_blue', 'assets/portraits/vucic-original.jpg');
   }
 
   create() {
@@ -42,6 +43,10 @@ class BattleScene extends Phaser.Scene {
     makeCrown(this, 'crown');
     makeCircle(this, 'discblank', 8, 0xffffff);
     makeCircle(this, 'wpndot', 9, 0xffffff);
+
+    // circular crops of the real commander portraits (header + arena)
+    buildAvatarDisc(this, 'cmd_red_round', 'cmd_red', 256, 0xff3b4e);
+    buildAvatarDisc(this, 'cmd_blue_round', 'cmd_blue', 256, 0x2f7bff);
 
     // background
     this.add.image(W / 2, H / 2, 'bg').setDisplaySize(W, H).setDepth(0);
@@ -61,6 +66,11 @@ class BattleScene extends Phaser.Scene {
 
     this.snapshot = null;
 
+    // demo/idle tracking
+    this.demoActive = false;
+    this._emptySince = 0;
+    window.addEventListener('svv-demo-state', (e) => { this.demoActive = !!e.detail; });
+
     // FPS-based quality scaling
     this.fpsHistory = [];
     this._fpsTimer = 0;
@@ -70,6 +80,13 @@ class BattleScene extends Phaser.Scene {
     this.events.on('shutdown', () => {
       try { this.socket?.disconnect(); } catch (e) { /* ignore */ }
     });
+  }
+
+  // screen shake for powerful impacts — skipped in low quality mode
+  shake(intensity, durationMs) {
+    if (!quality.low && this.cameras?.main) {
+      this.cameras.main.shake(durationMs, intensity);
+    }
   }
 
   // ----------------------------------------------------------------
@@ -330,7 +347,7 @@ class BattleScene extends Phaser.Scene {
 
   setFallbackAvatar(view) {
     const key = `fallback_${view.team}`;
-    if (!this.textures.exists(key)) buildAvatarDisc(this, key, null, 96, TEAM_COLOR[view.team]);
+    if (!this.textures.exists(key)) buildAvatarDisc(this, key, null, 96, TEAM_COLOR[view.team], initialsOf(view.nickname));
     view.avatarKey = key;
     view.disc.setTexture(key);
     view.scaleDirty = true;
@@ -411,7 +428,7 @@ class BattleScene extends Phaser.Scene {
   applyAvatar(view, srcKey) {
     const size = view.radius >= 50 ? 120 : 96;
     const key = `av_${view.id}_${size}`;
-    buildAvatarDisc(this, key, srcKey, size, TEAM_COLOR[view.team]);
+    buildAvatarDisc(this, key, srcKey, size, TEAM_COLOR[view.team], initialsOf(view.nickname));
     view.avatarKey = key;
     view.disc.setTexture(key);
     view.scaleDirty = true;
@@ -469,6 +486,7 @@ class BattleScene extends Phaser.Scene {
         if (view) {
           this.fx.upgradeGlow(view, view.team);
           this.hud.feedSpecial(`🔫 ${view.nickname.slice(0, 12)} → ${ev.name}`, view.team);
+          this.hud.announce(`🔥 ${view.nickname} UPGRADE! [${ev.name}]`, view.team);
           SFX.upgrade();
         }
         break;
@@ -484,6 +502,11 @@ class BattleScene extends Phaser.Scene {
           view.lvlTxt = `L${ev.l}`;
           view.nameDirty = true;
           this.fx.levelUp(view.x, view.y - view.radius - 12);
+          // announce level-ups, but never flood the notification queue
+          if (Date.now() - (this._lastLvlAnn || 0) > 3000) {
+            this._lastLvlAnn = Date.now();
+            this.hud.announce(`⭐ NEW LEVEL! ${view.nickname} → L${ev.l}`, view.team);
+          }
           SFX.play('toggle', 0.6);
         }
         break;
@@ -498,6 +521,14 @@ class BattleScene extends Phaser.Scene {
         const view = this.views.get(ev.id);
         if (view) {
           this.fx.explosion(ev.x, ev.y, view.radius, view.team, 1.2);
+          this.shake(0.0035, 140);
+          // KO announcement with rate limit — the rest go to the side feed
+          if (Date.now() - (this._lastKillAnn || 0) > 4000) {
+            this._lastKillAnn = Date.now();
+            this.hud.announce(`💥 ${view.nickname} ELIMINISAO PROTIVNIKA!`, view.team);
+          } else {
+            this.hud.feedSpecial(`💥 KO: ${view.nickname.slice(0, 12)}`, view.team);
+          }
           SFX.kill();
         }
         break;
@@ -513,19 +544,21 @@ class BattleScene extends Phaser.Scene {
       }
       case 'boom': {
         this.fx.boom(ev);
-        if (ev.k === 'thunder') SFX.thunder(); else SFX.boom();
+        if (ev.k === 'thunder') { SFX.thunder(); this.shake(0.006, 220); }
+        else { SFX.boom(); this.shake(0.0025, 120); }
         break;
       }
-      case 'beam': this.fx.beam(ev); SFX.boom(); break;
+      case 'beam': this.fx.beam(ev); SFX.boom(); this.shake(0.005, 200); break;
       case 'heal': this.fx.heal(ev); SFX.upgrade(); break;
       case 'sp': {
         this.fx.specialStart(ev);
         this.hud.feedSpecial(`⚡ ${ev.user}: ${spName(this.cfg, ev.k)}`, ev.team);
+        this.shake(0.007, 280);
         SFX.special();
         break;
       }
       case 'gift': {
-        this.hud.announce(`🎁 ${ev.name}: ${ev.gift} (+${ev.dia}💠)${ev.sim ? ' [SIM]' : ''}`, 'gift');
+        this.hud.announce(`🎁 ${ev.name} POSLAO ${String(ev.gift).toUpperCase()}! (+${ev.dia}💠)${ev.sim ? ' [SIM]' : ''}`, 'gift');
         const view = this.views.get(ev.id);
         if (view) this.fx.upgradeGlow(view, ev.team);
         SFX.gift();
@@ -583,6 +616,16 @@ class BattleScene extends Phaser.Scene {
   // Per-frame update
   // ----------------------------------------------------------------
   update(time, delta) {
+    // ---- idle attract mode: empty arena while waiting for viewers ----
+    const playerCount = this.snapshot?.ps?.length || 0;
+    if (this.socket?.connected && playerCount === 0 && !this.demoActive) {
+      if (!this._emptySince) this._emptySince = time;
+      this.hud.showIdle(time - this._emptySince > 2500);
+    } else {
+      this._emptySince = 0;
+      this.hud.showIdle(false);
+    }
+
     // ---- net chip data-freshness check (every ~1s) ----
     this._chipTimer = (this._chipTimer || 0) + delta;
     if (this._chipTimer > 1000) {
@@ -758,6 +801,14 @@ class BattleScene extends Phaser.Scene {
 
 function spName(cfg, k) {
   return cfg?.specials?.[k]?.name || k.toUpperCase();
+}
+
+// first letters of up to two name words — used by the initials avatar fallback
+function initialsOf(nickname) {
+  const words = String(nickname || '').trim().split(/[\s_.\-]+/).filter(Boolean);
+  if (!words.length) return '';
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return words[0].slice(0, 2).toUpperCase();
 }
 
 function defaultCfg() {

@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#04060c">
-<title>SAICIC VS VUČIĆ — Battle Arena v2.5</title>
+<title>SAICIC VS VUČIĆ — Battle Arena v2.6</title>
 <style>
   @font-face {
     font-family: 'Russo One';
@@ -146,7 +146,7 @@
 <div id="loading">
   <h1><span class="r">SAICIC</span> VS <span class="b">VUČIĆ</span></h1>
   <div class="bar"><div></div></div>
-  <p>UCITAVANJE ARENE... v2.5</p>
+  <p>UCITAVANJE ARENE... v2.6</p>
 </div>
 <div id="game"></div>
 <div id="fsBtn">⛶</div>
@@ -165,10 +165,22 @@
 </div>
 <div id="sndHint">TAP ZA ZVUK 🎵💥</div>
 <div id="netChip">SPAJO...</div>
-<script src="vendor/socket.io.min.js?v=25"></script>
-<script src="vendor/phaser.min.js?v=25"></script>
-<script src="js/game.js?v=25" type="module"></script>
+<script src="vendor/socket.io.min.js?v=26"></script>
+<script src="vendor/phaser.min.js?v=26"></script>
+<script src="js/game.js?v=26" type="module"></script>
 <script>
+  // STREAM VIEW vs ADMIN VIEW: the page a streamer shows on the LIVE must be
+  // pure gameplay. Operator controls (DEMO / ADMIN / TIKTOK / net chip) only
+  // appear when the URL opts in with ?admin=1 (or #admin=1).
+  const ADMIN_VIEW = /[?&#]admin=1/.test(location.href);
+  if (!ADMIN_VIEW) {
+    for (const id of ['demoBtn', 'adminBtn', 'ttBtn', 'netChip']) {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    }
+  }
+  window.SVV_ADMIN_VIEW = ADMIN_VIEW;
+
   document.getElementById('fsBtn').addEventListener('click', () => {
     const el = document.documentElement;
     if (!document.fullscreenElement) {

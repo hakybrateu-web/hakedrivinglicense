@@ -93,6 +93,44 @@ test('plain-HTTP fallback exists (feed + admin) for proxy-hostile networks', () 
   assert.ok(/ttBtn/.test(fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8')), 'on-page TikTok connect');
 });
 
+test('real commander portraits are shipped and wired into the HUD', () => {
+  for (const f of ['portraits/saicic-original.jpg', 'portraits/vucic-original.jpg']) {
+    const st = fs.statSync(path.join(ROOT, 'public', 'assets', f));
+    assert.ok(st.size > 15000, `${f} present (original photo)`);
+  }
+  const gameJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'game.js'), 'utf8');
+  assert.ok(/portraits\/saicic-original\.jpg/.test(gameJs), 'preload uses the real photo');
+  assert.ok(/portraits\/vucic-original\.jpg/.test(gameJs), 'preload uses the real photo');
+  assert.ok(/cmd_red_round/.test(gameJs), 'circular portrait crop built');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'ui.js'), 'utf8');
+  assert.ok(/RED TEAM/.test(ui), 'SAICIC — RED TEAM label');
+  assert.ok(/BLUE TEAM/.test(ui), 'VUCIC — BLUE TEAM label');
+  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'game.default.json'), 'utf8'));
+  assert.equal(cfg.teams.red.name, 'SAICIC');
+  assert.equal(cfg.teams.blue.name, 'VUCIC');
+});
+
+test('stream view hides operator controls; admin view is opt-in', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+  assert.ok(/admin=1/.test(html), 'admin view gated by ?admin=1');
+  assert.ok(/demoBtn.*adminBtn|demoBtn', 'adminBtn'/.test(html) || /\['demoBtn', 'adminBtn', 'ttBtn', 'netChip'\]/.test(html), 'operator controls hidden in stream view');
+  const server = fs.readFileSync(path.join(ROOT, 'server', 'index.js'), 'utf8');
+  assert.ok(/DEMO GLEDAOCI UKLONJENI/.test(server), 'demo bots removed when real LIVE connects');
+});
+
+test('idle attract mode, initials fallback and screen shake exist', () => {
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'ui.js'), 'utf8');
+  assert.ok(/showIdle/.test(ui), 'idle attract overlay');
+  assert.ok(/ČEKAJU GLEDAOCI/.test(ui), 'idle waiting text');
+  const tex = fs.readFileSync(path.join(ROOT, 'public', 'js', 'textures.js'), 'utf8');
+  assert.ok(/initials/.test(tex), 'initials avatar fallback');
+  const gameJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'game.js'), 'utf8');
+  assert.ok(/shake\(/.test(gameJs), 'screen shake juice');
+  assert.ok(/ELIMINISAO PROTIVNIKA/.test(gameJs), 'KO notification');
+  assert.ok(/UPGRADE!/.test(gameJs), 'upgrade notification');
+  assert.ok(/NEW LEVEL!/.test(gameJs), 'level notification');
+});
+
 test('config exposes every knob the admin panel edits', () => {
   const cfg = JSON.parse(read('config', 'game.default.json'));
   assert.ok(cfg.teams.red.name && cfg.teams.blue.name);

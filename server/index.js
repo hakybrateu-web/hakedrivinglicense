@@ -86,6 +86,12 @@ game.simulatorRef = simulator;
 
 tiktok.on('status', ({ state, message }) => {
   console.log(`[tiktok] ${state}: ${message}`);
+  // A real LIVE just started → stop demo bots so they never mix with
+  // real viewers (spec: demo entities are removed, real data untouched).
+  if (state === 'connected' && simulator.running) {
+    simulator.stop();
+    game.pushAnnouncement('LIVE POKRENUT — DEMO GLEDAOCI UKLONJENI', 'match');
+  }
 });
 
 // ------------------------------------------------------------------

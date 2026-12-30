@@ -101,3 +101,27 @@ One process, one port — nothing else to expose.
 
 Keep the phone on a charger and enable *Stay awake* in developer options for
 long streams.
+
+## Stream view vs admin view (v2.6)
+
+The game page now has two views:
+
+- **STREAM VIEW (default)** — pure gameplay: no DEMO/ADMIN/TIKTOK buttons,
+  no net chip, no development tools. This is what your viewers see.
+- **ADMIN VIEW** — open the game URL with `?admin=1`
+  (e.g. `http://localhost:3300/?admin=1`) to also get the 🤖 DEMO,
+  🎯 ADMIN and 📡 TIKTOK controls plus the NET status chip.
+  The full control panel is always at `/admin/`.
+
+When a real TikTok LIVE connects, any running demo bots are removed
+automatically (an announcement says so); real viewer data is never touched.
+
+## Android usage (Honor 8X and similar)
+
+1. Open the game URL in Chrome, tap ⛶ for fullscreen, then tap once anywhere
+   to unlock audio (TAP ZA ZVUK).
+2. Keep the phone plugged in; Chrome tab must stay in the foreground.
+3. On the same phone (or another device) open `/admin/` to connect TikTok,
+   start/pause matches, edit gift mapping, replace portraits and set quality.
+4. Stream the screen to TikTok LIVE as usual. The game labels every simulated
+   entity `[SIM]` — never claim real viewer activity from the simulator.
