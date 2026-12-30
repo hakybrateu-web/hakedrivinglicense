@@ -7,7 +7,7 @@
 import {
   makeCircle, makeRing, makeGlow, makeBullet, makeMissile, makeMeteor,
   makeBolt, makeTornado, makeLotus, makeShieldBubble, makeStar,
-} from './textures.js';
+} from './textures.js?v=22';
 
 const TEAM_COLORS = { red: 0xff3b4e, blue: 0x2f7bff };
 

@@ -5,12 +5,12 @@
 // plays effects.
 // ------------------------------------------------------------------
 
-import { FxLayer } from './fx.js';
-import { Hud } from './ui.js';
-import SFX from './sfx.js';
+import { FxLayer } from './fx.js?v=22';
+import { Hud } from './ui.js?v=22';
+import SFX from './sfx.js?v=22';
 import {
   makeRing, makeGlow, makeCrown, buildAvatarDisc, makeCircle,
-} from './textures.js';
+} from './textures.js?v=22';
 
 const W = 1080;
 const H = 1920;
@@ -76,8 +76,29 @@ class BattleScene extends Phaser.Scene {
   // Networking
   // ----------------------------------------------------------------
   connectNetwork() {
-    this.socket = io({ transports: ['websocket', 'polling'] });
+    // Polling first: works through every proxy/hosting, then upgrades to
+    // WebSocket. WebSocket-first hangs forever on proxies that swallow
+    // the upgrade handshake (seen on preview hosts).
+    this.socket = io({
+      transports: ['polling', 'websocket'],
+      upgrade: true,
+      reconnectionDelayMax: 4000,
+    });
     const s = this.socket;
+    let errCount = 0;
+    s.io.on('reconnect', () => { errCount = 0; });
+
+    s.on('connect_error', (err) => {
+      errCount += 1;
+      // lock to polling after two failures — most proxy-friendly transport
+      if (errCount >= 2 && s.io.opts.transports.length > 1) {
+        s.io.opts.transports = ['polling'];
+      }
+      try {
+        this.hud.statusLine.setText(`SERVER NE ODGOVARA (${errCount}). POKUSAVAM...`);
+        this.hud.statusLine.setColor(0xff3b4e);
+      } catch (e) { /* hud not ready yet */ }
+    });
 
     s.on('init', (msg) => {
       window.GAME_CFG = msg.cfg || window.GAME_CFG || defaultCfg();
@@ -705,7 +726,7 @@ window.addEventListener('DOMContentLoaded', () => {
     SFX.unlock();
     SFX.uiClick();
     const scene = window.__game?.scene?.scenes?.[0];
-    const sock = scene?.socket || io({ transports: ['websocket'] });
+    const sock = scene?.socket || io({ transports: ['polling', 'websocket'] });
     const cmd = demoBtn.classList.contains('active') ? 'demoStop' : 'demoStart';
     sock.emit('admin', { cmd, args: { viewers: 40 } }, () => {});
   });
