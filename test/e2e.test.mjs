@@ -58,6 +58,16 @@ test('E2E: server, sockets, admin API, simulator, portraits', async (t) => {
   });
   assert.ok(simResp.ok, 'simStart accepted');
 
+  // public demo controls work WITHOUT a token (used by the on-page DEMO button)
+  const demoResp = await new Promise((resolve) => {
+    socket.emit('admin', { cmd: 'demoStop', args: {} }, resolve);
+  });
+  assert.ok(demoResp.ok, 'public demoStop accepted without token');
+  const demoResp2 = await new Promise((resolve) => {
+    socket.emit('admin', { cmd: 'demoStart', args: { viewers: 10 } }, resolve);
+  });
+  assert.ok(demoResp2.ok, 'public demoStart accepted without token');
+
   // unauthorized admin command must fail
   const badResp = await new Promise((resolve) => {
     socket.emit('admin', { cmd: 'simStop', args: {}, token: 'nope' }, resolve);

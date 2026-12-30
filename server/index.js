@@ -23,7 +23,9 @@ import { TikTokManager } from './tiktok.js';
 import { Simulator } from './simulator.js';
 import { avatarStaticMiddleware } from './avatars.js';
 
-const PORT = config.get().server.port || 3000;
+// PORT=0 means "pick an ephemeral port" (used by the test-suite);
+// anything else (3000 default) is used as-is.
+const PORT = config.get().server.port ?? 3000;
 const UPLOAD_DIR = path.join(ROOT_DIR, 'public', 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
@@ -180,6 +182,18 @@ io.on('connection', (socket) => {
   });
 
   socket.on('admin', ({ cmd, args, token } = {}, cb) => {
+    // ---- public demo controls: affect ONLY the built-in simulator ----
+    if (cmd === 'demoStart') {
+      simulator.start({ viewers: Math.min(120, Math.max(2, Number(args?.viewers) || 40)) });
+      game.pushAnnouncement('DEMO MOD POKRENUT [SIM]', 'match');
+      return cb?.({ ok: true, running: true });
+    }
+    if (cmd === 'demoStop') {
+      simulator.stop();
+      game.pushAnnouncement('DEMO MOD ZAUSTAVLJEN [SIM]', 'match');
+      return cb?.({ ok: true, running: false });
+    }
+
     if (!adminTokens.has(String(token)) || adminTokens.get(String(token)) < Date.now()) {
       cb?.({ error: 'unauthorized' });
       return;
@@ -187,10 +201,20 @@ io.on('connection', (socket) => {
     try {
       let ok = true;
       switch (cmd) {
-        case 'connectTiktok':
-          ok = false;
-          tiktok.connect(args.username).then(() => cb?.({ ok: true })).catch((e) => cb?.({ error: e.message }));
+        case 'connectTiktok': {
+          if (!args?.username || !String(args.username).trim()) {
+            cb?.({ error: 'Unesi TikTok korisničko ime (bez @)' });
+            return;
+          }
+          tiktok.connect(String(args.username))
+            .then((r) => cb?.(r.ok ? { ok: true, state: r.state } : { error: r.error || `status: ${r.state}` }))
+            .catch((e) => cb?.({ error: e.message }));
           return;
+        }
+        case 'diagnose': {
+          tiktok.diagnose().then((r) => cb?.(r)).catch((e) => cb?.({ error: e.message }));
+          return;
+        }
         case 'disconnectTiktok': game.command('disconnectTiktok'); break;
         case 'startMatch': game.command('startMatch'); break;
         case 'pauseMatch': game.command('pauseMatch'); break;
@@ -222,10 +246,11 @@ io.on('connection', (socket) => {
 // Boot
 // ------------------------------------------------------------------
 httpServer.listen(PORT, '0.0.0.0', () => {
+  const bound = httpServer.address().port;
   console.log('==========================================================');
   console.log('  SAICIC VS VUCIC - TikTok LIVE Battle Arena');
-  console.log(`  Game:     http://localhost:${PORT}/`);
-  console.log(`  Admin:    http://localhost:${PORT}/admin/  (PIN: ${config.get().admin.pin})`);
+  console.log(`  Game:     http://localhost:${bound}/`);
+  console.log(`  Admin:    http://localhost:${bound}/admin/  (PIN: ${config.get().admin.pin})`);
   console.log('==========================================================');
   if (process.env.TIKTOK_USERNAME) {
     tiktok.connect(process.env.TIKTOK_USERNAME).catch((e) => console.error('[tiktok]', e.message));

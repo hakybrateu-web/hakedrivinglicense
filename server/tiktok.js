@@ -58,19 +58,85 @@ export class TikTokManager extends EventEmitter {
     return this._connector;
   }
 
+  /** Translate raw connector errors into operator-friendly guidance. */
+  friendlyError(msg) {
+    const m = String(msg || '');
+    if (/UserOfflineError|not.*live|FetchIsLive/i.test(m)) {
+      return 'Kanal trenutno NIJE LIVE. Čekam početak strima (proveravam na 15s) — pokreni LIVE pa sačekaj.';
+    }
+    if (/SignError|signature|euler|403|401|quota/i.test(m)) {
+      return 'TikTok potpisivanje blokirano. Napravi BESPPLATAN API ključ na eulerstream.com i stavi ga u .env (API_KEY=...) pa restartuj.';
+    }
+    if (/ENOTFOUND|EAI_AGAIN|TLS|network|socket|ETIMEDOUT|ECONNREFUSED|fetchRoomId/i.test(m)) {
+      return 'Server ne može da priđe TikTok servisima. Proveri internet na mašini gde radi server (DIJAGNOSTIKA dugme pokazuje šta je blokirano).';
+    }
+    if (/EnterRoomError|room id|Room ID/i.test(m)) {
+      return 'Nije moguće ući u sobu strima. Proveri da je kanal zaista LIVE, pa pokušaj ponovo.';
+    }
+    return m;
+  }
+
+  /**
+   * Connect to a username. Resolves with an accurate outcome:
+   *   { ok: true, state: 'connected' }                       on success
+   *   { ok: false, state, error, friendly }                  on failure
+   */
   async connect(username) {
-    const uniqueId = String(username || '').trim().replace(/^@/, '');
-    if (!uniqueId) throw new Error('TikTok username is required');
+    const uniqueId = String(username || '').trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?tiktok\.com\/@?/i, '').split('/')[0].split('?')[0];
+    if (!uniqueId) throw new Error('Unesi TikTok korisničko ime (bez @)');
     this.stopReconnect();
     this.username = uniqueId;
     this.stopped = false;
     this.reconnectAttempts = 0;
+    this.lastError = null;
     await this._connect(true);
+    if (this.state === 'connected') {
+      return { ok: true, state: this.state };
+    }
+    return {
+      ok: false,
+      state: this.state,
+      error: this.lastError || this.state,
+      friendly: this.friendlyError(this.lastError),
+    };
+  }
+
+  /**
+   * Quick reachability probe for the services the connector needs.
+   * Helps operators instantly see whether their server/VPS/network
+   * can reach TikTok at all.
+   */
+  async diagnose() {
+    const targets = [
+      { name: 'tiktok.com', url: 'https://www.tiktok.com/' },
+      { name: 'eulerstream.com (potpisivanje)', url: 'https://eulerstream.com/' },
+      { name: 'webcast API', url: 'https://webcast.tiktok.com/webcast/room/info/' },
+    ];
+    const results = [];
+    for (const t of targets) {
+      const t0 = Date.now();
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 6000);
+        await fetch(t.url, { method: 'HEAD', signal: ctrl.signal });
+        clearTimeout(timer);
+        results.push({ name: t.name, ok: true, ms: Date.now() - t0 });
+      } catch (err) {
+        results.push({ name: t.name, ok: false, ms: Date.now() - t0, error: String(err?.cause?.code || err?.message || err).slice(0, 80) });
+      }
+    }
+    return {
+      ok: results.every((r) => r.ok),
+      results,
+      hint: results.every((r) => r.ok)
+        ? 'Mreža je OK. Ako se konekcija i dalje ne uspeva, pogledaj poruku greške.'
+        : 'Neki servisi nisu dostupni sa ovog servera. Na VPS/hostingu proveri firewall; lokalno proveri internet/VPN/antdns.',
+    };
   }
 
   async _connect(first) {
     this.state = 'connecting';
-    this.emitStatus(`Connecting to @${this.username}...`);
+    this.emitStatus(`Povezujem se na @${this.username}...`);
     try {
       const { TikTokLiveConnection, WebcastEvent, ControlEvent } = await this.loadConnector();
 
@@ -84,11 +150,11 @@ export class TikTokManager extends EventEmitter {
       connection.on(ControlEvent.CONNECTED, (state) => {
         this.state = 'connected';
         this.reconnectAttempts = 0;
-        this.emitStatus(`Connected to @${this.username} (room ${state?.roomId ?? '?'})`);
+        this.emitStatus(`Povezano na @${this.username} (sobа ${state?.roomId ?? '?'})`);
       });
       connection.on(ControlEvent.DISCONNECTED, ({ code, reason } = {}) => {
         this.state = 'disconnected';
-        this.emitStatus(`Disconnected (${code ?? ''} ${reason ?? ''})`);
+        this.emitStatus(`Veza izgubljena (${code ?? ''} ${reason ?? ''})`);
         this.scheduleReconnect(`disconnected (${code})`);
       });
       connection.on(ControlEvent.ERROR, (err) => {
@@ -97,7 +163,7 @@ export class TikTokManager extends EventEmitter {
       });
       connection.on(WebcastEvent.STREAM_END, () => {
         this.state = 'disconnected';
-        this.emitStatus('LIVE stream ended');
+        this.emitStatus('LIVE strim je završen');
         this.emit('event', { kind: 'streamEnd', ts: Date.now(), sim: false });
       });
 
@@ -162,10 +228,12 @@ export class TikTokManager extends EventEmitter {
       const msg = (err && (err.message || err.toString())) || 'Unknown TikTok error';
       this.lastError = msg;
       this.state = 'error';
-      this.emitStatus(`Connection failed: ${msg}`);
+      this.emitStatus(`Konekcija neuspešna: ${this.friendlyError(msg)}`);
       if (this.stopped) return false;
       if (first && /UserOfflineError|not.*live|FetchIsLive/i.test(msg)) {
         // Not live yet -> keep polling quietly, do NOT burn reconnect attempts.
+        this.state = 'waiting';
+        this.emitStatus('Kanal nije LIVE — čekam početak strima (provera na 15s)');
         this._reconnectTimer = setTimeout(() => {
           if (!this.stopped) this._connect(false).catch(() => {});
         }, 15000);

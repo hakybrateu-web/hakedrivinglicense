@@ -53,6 +53,33 @@ test('client vendor libraries exist and are non-trivial', () => {
   }
 });
 
+test('audio assets exist and carry licences (music, ambience, sfx)', () => {
+  for (const f of ['audio/music/happy_clappy_loop.ogg', 'audio/ambience/crowd.ogg', 'audio/sfx/approve.ogg', 'audio/sfx/arrive.ogg', 'audio/sfx/bong.ogg', 'audio/sfx/click.ogg', 'audio/sfx/desk_bell.ogg', 'audio/sfx/vehicle_pop.ogg', 'audio/sfx/car_horn.ogg']) {
+    const st = fs.statSync(path.join(ROOT, 'public', 'assets', f));
+    assert.ok(st.size > 2000, `${f} present`);
+  }
+  // every audio file the client references must exist on disk
+  const sfxSrc = fs.readFileSync(path.join(ROOT, 'public', 'js', 'sfx.js'), 'utf8');
+  const refs = [...sfxSrc.matchAll(/'assets\/audio\/([a-z_/]+\.ogg)'/g)].map((m) => m[1]);
+  assert.ok(refs.length >= 10, `sfx.js references audio files (found ${refs.length})`);
+  for (const rel of refs) {
+    assert.ok(fs.existsSync(path.join(ROOT, 'public', 'assets', 'audio', rel)), `referenced audio missing: ${rel}`);
+  }
+  for (const f of ['kenney-casino-audio-LICENSE.txt', 'kenney-interface-sounds-LICENSE.txt', 'opengameart-happy-clappy-loop-CC0.txt', 'opengameart-busy-cyberworld-crowd-CC0.txt']) {
+    assert.ok(fs.existsSync(path.join(ROOT, 'public', 'assets', 'licenses', f)), `licence file missing: ${f}`);
+  }
+});
+
+test('game page exposes demo button and audio unlock wiring', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+  assert.ok(html.includes('demoBtn'), 'demo button present');
+  assert.ok(html.includes('sndHint'), 'audio unlock hint present');
+  assert.ok(html.includes('musBtn'), 'music toggle present');
+  const indexSrc = fs.readFileSync(path.join(ROOT, 'server', 'index.js'), 'utf8');
+  assert.ok(/cmd === 'demoStart'/.test(indexSrc), 'public demoStart command exists');
+  assert.ok(/case 'diagnose'/.test(indexSrc), 'diagnose command exists');
+});
+
 test('config exposes every knob the admin panel edits', () => {
   const cfg = JSON.parse(read('config', 'game.default.json'));
   assert.ok(cfg.teams.red.name && cfg.teams.blue.name);

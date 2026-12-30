@@ -2,18 +2,27 @@
 
 ## TikTok connection
 
-**"Connection failed: UserOfflineError / FetchIsLiveError"**
-The username is not LIVE right now, or the username is misspelled. The server
-keeps polling every 15 s and connects automatically once the stream starts.
+**The panel says the connection failed**
+Since the fix, the KONEKCIJA button reports the *real* result. Read the red
+message under the buttons — it tells you exactly which category of problem
+you have. Use **🩺 DIJAGNOSTIKA** to test reachability of tiktok.com,
+eulerstream.com and the webcast API from the server itself.
 
-**"SignError" / repeated reconnects**
+**"Kanal trenutno NIJE LIVE" / status ČEKAM LIVE**
+The username is valid but not streaming right now. The server polls every
+15 s and connects automatically the moment the LIVE starts — just go live
+and watch the status flip to `connected`.
+
+**"SignError" / signing blocked**
 TikTok request signing goes through Euler Stream. Get a free API key at
-eulerstream.com, put `API_KEY=...` in `.env` and restart.
+eulerstream.com, put `API_KEY=...` in `.env` and restart the server.
 
-**"Gave up reconnecting"**
-Network instability or TikTok rate-limiting your IP. Press DISKONEKCIJA, wait
-a minute, then KONEKCIJA again. Avoid running multiple server instances that
-connect to the same TikTok account from one IP.
+**DIJAGNOSTIKA shows ❌ for everything**
+The machine running the server cannot reach TikTok at all:
+- On a VPS/hosting: open outbound TCP 443 in the firewall, or the provider
+  blocks TikTok (some datacenter IPs are blocked by TikTok — try a
+  home/office machine or a different host).
+- Locally: check your internet, VPN or antivirus firewall.
 
 **Members/likes/gifts not arriving**
 - Confirm the admin panel status is `connected` and the LIVE is running.
@@ -28,6 +37,21 @@ Specials are mapped by gift name (`gifts.byName`) first, then by diamond value
 (`gifts.byDiamonds`). If TikTok renames a gift in your region, add the local
 name in the admin panel → *Mapa poklona*. Check the server log — every gift is
 processed with its normalized name and diamond value.
+
+## Sound
+
+**No sound at all**
+Browsers block audio until the first tap — look for the **TAP ZA ZVUK**
+hint and tap anywhere once. Then check the 🔊 (effects) and 🎵 (music)
+buttons on the right edge; a muted state is remembered between visits.
+
+**Music but no effects (or vice versa)**
+The two buttons control them separately. Toggle each one.
+
+**Sounds stutter on a slow phone**
+Effects are rate-limited automatically during heavy battles. If it is still
+rough, switch quality to `low` in the admin panel — audio load stays, visual
+load drops.
 
 ## Game / rendering
 

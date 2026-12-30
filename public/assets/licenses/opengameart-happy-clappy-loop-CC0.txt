@@ -1,0 +1,7 @@
+Happy Clappy Loop by OwlishMedia — OpenGameArt.org
+License: CC0 1.0 (public domain) — https://creativecommons.org/publicdomain/zero/1.0/
+Source: https://opengameart.org/content/happy-clappy-loop
+
+File used: HappyClappyLoop.wav (17.4s seamless loop, by design from the film
+"Cat's Sky"), transcoded to Ogg Vorbis ->
+public/assets/audio/music/happy_clappy_loop.ogg

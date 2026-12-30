@@ -331,6 +331,7 @@ class BattleScene extends Phaser.Scene {
         });
         view.root.setScale(0.2);
         this.tweens.add({ targets: view.root, scale: 1, duration: 320, ease: 'Back.easeOut' });
+        SFX.join();
         break;
       }
       case 'pavatar': {
@@ -358,6 +359,7 @@ class BattleScene extends Phaser.Scene {
           this.setTeam(view, ev.team);
           this.fx.upgradeGlow(view, ev.team);
           this.hud.announce(`${view.nickname} MENJA TIM!`, ev.team);
+          SFX.teamSwitch();
         }
         break;
       }
@@ -381,6 +383,7 @@ class BattleScene extends Phaser.Scene {
           view.lvlTxt = `L${ev.l}`;
           view.nameDirty = true;
           this.fx.levelUp(view.x, view.y - view.radius - 12);
+          SFX.play('toggle', 0.6);
         }
         break;
       }
@@ -433,6 +436,7 @@ class BattleScene extends Phaser.Scene {
         this.hud.updateViewers({
           state: ev.ts, username: ev.tu, viewerCount: ev.vc, roomLikes: ev.rl, sim: ev.sim,
         });
+        window.dispatchEvent(new CustomEvent('svv-demo-state', { detail: !!ev.sim }));
         break;
       }
       case 'tt': {
@@ -449,7 +453,7 @@ class BattleScene extends Phaser.Scene {
           SFX.match();
         } else if (ev.phase === 'results') {
           this.hud.showResults(ev);
-          SFX.match();
+          SFX.win();
         } else if (ev.phase === 'paused') {
           this.hud.big('PAUZA', '', '#c6d4f0', 800);
         }
@@ -653,18 +657,58 @@ function defaultCfg() {
 // Boot
 // ----------------------------------------------------------------
 window.addEventListener('DOMContentLoaded', () => {
-  // sound preference + audio unlock (autoplay policy)
+  // ---- audio: preferences, unlock on first gesture, UI buttons ----
   try {
-    SFX.setEnabled(localStorage.getItem('svv_sfx') !== '0');
+    SFX.setSfxEnabled(localStorage.getItem('svv_sfx') !== '0');
+    SFX.setMusicEnabled(localStorage.getItem('svv_music') !== '0');
   } catch (e) { /* ignore */ }
-  window.addEventListener('svv-unlock-audio', () => SFX.unlock());
-  window.addEventListener('svv-toggle-sound', () => {
-    SFX.setEnabled(!SFX.enabled);
-    const btn = document.getElementById('sndBtn');
-    if (btn) btn.textContent = SFX.enabled ? '🔊' : '🔇';
-  });
   const sndBtn = document.getElementById('sndBtn');
-  if (sndBtn) sndBtn.textContent = SFX.enabled ? '🔊' : '🔇';
+  const musBtn = document.getElementById('musBtn');
+  const hint = document.getElementById('sndHint');
+  const refreshBtns = () => {
+    if (sndBtn) sndBtn.textContent = SFX.sfxEnabled ? '🔊' : '🔇';
+    if (musBtn) musBtn.textContent = SFX.musicEnabled ? '🎵' : '🎵🚫';
+  };
+  refreshBtns();
+
+  const unlockAudio = () => {
+    SFX.unlock();
+    if (hint) hint.remove();
+    window.removeEventListener('pointerdown', unlockAudio);
+    window.removeEventListener('touchstart', unlockAudio);
+  };
+  window.addEventListener('pointerdown', unlockAudio, { passive: true });
+  window.addEventListener('touchstart', unlockAudio, { passive: true });
+
+  if (sndBtn) sndBtn.addEventListener('click', () => {
+    SFX.unlock();
+    SFX.setSfxEnabled(!SFX.sfxEnabled);
+    refreshBtns();
+    SFX.uiClick();
+  });
+  if (musBtn) musBtn.addEventListener('click', () => {
+    SFX.unlock();
+    SFX.setMusicEnabled(!SFX.musicEnabled);
+    refreshBtns();
+    SFX.uiClick();
+  });
+
+  // ---- DEMO button: fake viewers battle, no TikTok needed ----
+  const demoBtn = document.getElementById('demoBtn');
+  const setDemoState = (on) => {
+    if (!demoBtn) return;
+    demoBtn.classList.toggle('active', on);
+    demoBtn.textContent = on ? '🤖 DEMO ✕' : '🤖 DEMO';
+  };
+  window.addEventListener('svv-demo-state', (e) => setDemoState(!!e.detail));
+  if (demoBtn) demoBtn.addEventListener('click', () => {
+    SFX.unlock();
+    SFX.uiClick();
+    const scene = window.__game?.scene?.scenes?.[0];
+    const sock = scene?.socket || io({ transports: ['websocket'] });
+    const cmd = demoBtn.classList.contains('active') ? 'demoStop' : 'demoStart';
+    sock.emit('admin', { cmd, args: { viewers: 40 } }, () => {});
+  });
 
   const start = () => {
     new Phaser.Game({

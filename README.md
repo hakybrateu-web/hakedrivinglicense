@@ -60,10 +60,18 @@ npm start
 On the admin panel:
 
 1. Type your TikTok username (without `@`) and press **KONEKCIJA**.
+   - Status shows the live connection state. If it fails, the panel shows
+     the exact reason (channel not LIVE / signing needs a free API key /
+     server network blocked) — use the **🩺 DIJAGNOSTIKA** button to test
+     reachability of tiktok.com, eulerstream.com and the webcast API
+     from the server.
 2. Go LIVE on TikTok. New viewers appear in the arena automatically.
+   If the channel was offline, the server polls every 15 s and connects
+   the moment you go live (status: **ČEKAM LIVE**).
 3. Use **START / PAUZA / RESTART** to control matches.
 4. Test everything without a live stream with the **SIMULATOR** card
-   (simulated players are always labelled `[SIM]`).
+   (simulated players are always labelled `[SIM]`), or simply tap the
+   **🤖 DEMO** button directly on the game page — no login required.
 
 > **Note:** the game must be streamed into TikTok from your phone with the game
 > visible on screen (screen-record / camera capture of the phone screen showing
@@ -72,6 +80,21 @@ On the admin panel:
 
 Open the game on the phone you stream from, tap the ⛶ button for fullscreen,
 and keep the page open. Everything else happens automatically.
+
+## Demo mode (fake viewers, no TikTok)
+
+Tap **🤖 DEMO** on the game page: ~40 fake viewers instantly join, alternate
+teams, send likes/gifts and trigger special attacks — the whole game without a
+LIVE stream. Tap again to stop. Demo players are always marked `[SIM]` /
+`🤖` and never mix with real TikTok viewers.
+
+## Sound & music
+
+The game plays a CC0 music loop, a crowd ambience bed and real sound effects
+(joins, gifts, weapon upgrades, hits, explosions, specials, match jingles).
+Browsers require one tap before audio starts — the game shows a
+**TAP ZA ZVUK** hint. Two buttons on the game screen: **🔊** toggles
+effects, **🎵** toggles music/ambience (preferences are remembered).
 
 ---
 
@@ -180,6 +203,10 @@ Troubleshooting: [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
 - [`phaser`](https://github.com/phaserjs/phaser) — MIT, bundled `vendor/phaser.min.js`.
 - [`socket.io`](https://github.com/socketio/socket.io) — MIT, bundled `vendor/socket.io.min.js`.
 - Russo One font — SIL Open Font License (bundled woff2).
+- Audio (all CC0, licence texts in `public/assets/licenses/`):
+  - *Happy Clappy Loop* — OwlishMedia, OpenGameArt (music loop)
+  - *Scifi City ambient loop* — TinyWorlds, OpenGameArt (crowd ambience)
+  - *Casino Audio* & *Interface Sounds* — Kenney.nl (sound effects)
 - Background arena + commander emblems — original AI-generated artwork created for this project, MIT, no real persons depicted.
 - Reference projects studied (not copied): TikTok-Chat-Reader, TikTokLive (python), k0d1r/, ymetdev/, obulut05/, northoniserhardt/ live-game repos, KayKit assets (not used — all visuals are generated at runtime).
 

@@ -102,12 +102,14 @@
     <label>TikTok korisničko ime (bez @)</label>
     <input id="ttUser" placeholder="npr. moj_kanal" autocomplete="off">
     <div style="height:10px"></div>
-    <div class="grid2">
-      <button class="b-red" onclick="admin('connectTiktok', { username: document.getElementById('ttUser').value })">KONEKCIJA</button>
+    <div class="grid3">
+      <button class="b-red" id="btnConnect" onclick="connectTiktok()">KONEKCIJA</button>
       <button class="b-dark" onclick="admin('disconnectTiktok')">DISKONEKCIJA</button>
+      <button class="b-dark" onclick="diagnose()">🩺 DIJAGNOSTIKA</button>
     </div>
     <div style="height:8px"></div>
-    <div class="legend" id="ttMsg">—</div>
+    <div class="legend" id="ttMsg" style="color:var(--warn)">—</div>
+    <div id="diagResults" class="legend" style="margin-top:6px"></div>
   </div>
 
   <div class="card">
@@ -308,6 +310,66 @@ async function admin(cmd, args) {
   });
 }
 
+// ---------------- tiktok connect with honest feedback ----------------
+async function connectTiktok() {
+  const username = document.getElementById('ttUser').value.trim();
+  if (!username) { toast('Unesi TikTok korisničko ime!', true); return; }
+  const btn = document.getElementById('btnConnect');
+  btn.disabled = true;
+  btn.textContent = 'SPOJ...';
+  const msg = document.getElementById('ttMsg');
+  msg.textContent = 'Povezujem se na @' + username + '...';
+  try {
+    const resp = await new Promise((resolve) => {
+      getSocket().emit('admin', { cmd: 'connectTiktok', args: { username }, token: TOKEN }, resolve);
+    });
+    if (resp && resp.ok) {
+      toast('POVEZANO ✓  @' + username);
+      msg.style.color = 'var(--ok)';
+      msg.textContent = 'Povezano na @' + username + ' — gledaoci automatski ulaze u arenu.';
+    } else {
+      const err = resp?.error || 'nepoznata greška';
+      toast(friendlyTikTokError(err), true);
+      msg.style.color = 'var(--red)';
+      msg.textContent = friendlyTikTokError(err);
+      if (/NIJE LIVE/.test(friendlyTikTokError(err))) {
+        msg.style.color = 'var(--warn)';
+      }
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'KONEKCIJA';
+    refreshState();
+  }
+}
+
+async function diagnose() {
+  const out = document.getElementById('diagResults');
+  out.textContent = 'Proveravam mrežu...';
+  const r = await new Promise((resolve) => {
+    getSocket().emit('admin', { cmd: 'diagnose', token: TOKEN }, resolve);
+  });
+  if (!r || r.error) { out.textContent = 'Dijagnostika neuspešna: ' + (r?.error || '?'); return; }
+  out.innerHTML = r.results
+    .map((x) => `${x.ok ? '✅' : '❌'} ${x.name} <span style="color:var(--dim)">(${x.ms}ms${x.error ? ' — ' + x.error : ''})</span>`)
+    .join('<br>') + `<br><span style="color:${r.ok ? 'var(--ok)' : 'var(--red)'}">${r.hint}</span>`;
+}
+
+function friendlyTikTokError(err) {
+  const m = String(err || '');
+  if (/NIJE LIVE|UserOffline|not.*live|FetchIsLive/i.test(m)) {
+    return 'Kanal trenutno NIJE LIVE. Pokreni LIVE strim — server automatski pokušava svakih 15s.';
+  }
+  if (/SignError|euler|403|quota/i.test(m)) {
+    return 'TikTok potpisivanje blokirano. Napravi BESPLATAN ključ na eulerstream.com → .env → API_KEY= → restart.';
+  }
+  if (/ENOTFOUND|TLS|network|socket|ETIMEDOUT|Room ID|fetchRoomId/i.test(m)) {
+    return 'Server ne može da priđe TikTok servisima. Klikni 🩺 DIJAGNOSTIKA za detalje (firewall/VPN/internet).';
+  }
+  if (/EnterRoom/i.test(m)) return 'Ne mogu da uđem u sobu. Proveri da je kanal zaista LIVE i pokušaj ponovo.';
+  return m.slice(0, 160);
+}
+
 let _sock = null;
 function getSocket() {
   if (_sock && _sock.connected) return _sock;
@@ -328,14 +390,28 @@ async function refreshState() {
     const j = await api('/api/state');
     const s = j.tiktok;
     const st = document.getElementById('stState');
-    st.textContent = s.state;
+    st.textContent = s.state === 'waiting' ? 'ČEKAM LIVE' : s.state;
     st.parentElement.querySelector('b').style.color =
-      s.state === 'connected' ? 'var(--ok)' : s.state === 'error' || s.state === 'disconnected' ? 'var(--red)' : 'var(--gold)';
+      s.state === 'connected' ? 'var(--ok)'
+        : s.state === 'waiting' ? 'var(--warn)'
+          : s.state === 'error' || s.state === 'disconnected' ? 'var(--red)' : 'var(--gold)';
     document.getElementById('stViewers').textContent = s.viewerCount || 0;
     document.getElementById('stLikes').textContent = s.roomLikes || 0;
     document.getElementById('stDia').textContent = s.diamondsTotal || 0;
-    document.getElementById('ttMsg').textContent =
-      (s.username ? '@' + s.username + ' — ' : '') + (s.lastError || 'spremno');
+    const msgEl = document.getElementById('ttMsg');
+    if (s.state === 'connected') {
+      msgEl.style.color = 'var(--ok)';
+      msgEl.textContent = `Povezano na @${s.username} — gledaoci automatski ulaze u arenu.`;
+    } else if (s.state === 'waiting') {
+      msgEl.style.color = 'var(--warn)';
+      msgEl.textContent = '@' + s.username + ' nije LIVE — čekam početak strima (provera na 15s).';
+    } else if (s.lastError) {
+      msgEl.style.color = 'var(--red)';
+      msgEl.textContent = friendlyTikTokError(s.lastError);
+    } else {
+      msgEl.style.color = 'var(--dim)';
+      msgEl.textContent = '—';
+    }
     document.getElementById('ttUser').value = s.username || '';
 
     const m = j.match;
