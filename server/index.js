@@ -147,14 +147,6 @@ app.get('/api/state', authMiddleware, (req, res) => {
 // Static files
 // ------------------------------------------------------------------
 app.use('/avatars/:file', avatarStaticMiddleware);
-// Force browsers (and any proxy) to drop stale caches for this origin
-// the moment they load the game page again.
-app.use((req, res, next) => {
-  if (req.path === '/' || req.path === '/index.html' || req.path === '/admin/') {
-    res.setHeader('Clear-Site-Data', '"cache"');
-  }
-  next();
-});
 // HTML/JS/CSS always revalidate (etag) so updates show instantly;
 // heavy binary assets (fonts, images, audio) cache for an hour.
 app.use(express.static(path.join(ROOT_DIR, 'public'), {

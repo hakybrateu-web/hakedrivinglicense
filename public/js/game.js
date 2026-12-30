@@ -5,12 +5,12 @@
 // plays effects.
 // ------------------------------------------------------------------
 
-import { FxLayer } from './fx.js?v=22';
-import { Hud } from './ui.js?v=22';
-import SFX from './sfx.js?v=22';
+import { FxLayer } from './fx.js?v=23';
+import { Hud } from './ui.js?v=23';
+import SFX from './sfx.js?v=23';
 import {
   makeRing, makeGlow, makeCrown, buildAvatarDisc, makeCircle,
-} from './textures.js?v=22';
+} from './textures.js?v=23';
 
 const W = 1080;
 const H = 1920;
