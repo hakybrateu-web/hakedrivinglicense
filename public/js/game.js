@@ -1,0 +1,694 @@
+// ------------------------------------------------------------------
+// game.js - Phaser client. Renders the server simulation and shows
+// real TikTok viewers as circular fighters. All combat decisions are
+// made by the server; the client only interpolates snapshots and
+// plays effects.
+// ------------------------------------------------------------------
+
+import { FxLayer } from './fx.js';
+import { Hud } from './ui.js';
+import SFX from './sfx.js';
+import {
+  makeRing, makeGlow, makeCrown, buildAvatarDisc, makeCircle,
+} from './textures.js';
+
+const W = 1080;
+const H = 1920;
+const FONT = 'Russo One, Arial, sans-serif';
+const TEAM_COLOR = { red: 0xff3b4e, blue: 0x2f7bff };
+
+const quality = { low: false, level: 0 };
+
+class BattleScene extends Phaser.Scene {
+  constructor() {
+    super('battle');
+  }
+
+  preload() {
+    this.load.image('bg', 'assets/background.jpg');
+    this.load.image('cmd_red', 'assets/commander-red.jpg');
+    this.load.image('cmd_blue', 'assets/commander-blue.jpg');
+  }
+
+  create() {
+    this.cameras.main.setBackgroundColor('#04060c');
+    this.cfg = window.GAME_CFG || defaultCfg();
+
+    // static textures
+    makeRing(this, 'ring_red', 64, 7, 0xff3b4e);
+    makeRing(this, 'ring_blue', 64, 7, 0x2f7bff);
+    makeGlow(this, 'glow_red', 70, '#ff3b4e');
+    makeGlow(this, 'glow_blue', 70, '#2f7bff');
+    makeCrown(this, 'crown');
+    makeCircle(this, 'discblank', 8, 0xffffff);
+    makeCircle(this, 'wpndot', 9, 0xffffff);
+
+    // background
+    this.add.image(W / 2, H / 2, 'bg').setDisplaySize(W, H).setDepth(0);
+    const divider = this.add.rectangle(W / 2, H / 2, 10, H, 0x8fd4ff, 0.22).setDepth(1).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: divider, alpha: { from: 0.12, to: 0.3 }, duration: 1200, yoyo: true, repeat: -1 });
+
+    this.hud = new Hud(this, W, H, this.cfg);
+    this.fx = new FxLayer(this, this.cfg, quality);
+
+    // players
+    this.views = new Map();   // id -> view
+    this.freeViews = [];
+    this.avatars = new Map(); // url -> texture source key
+    this.avatarQueue = [];
+    this.avatarLoading = 0;
+    this.avatarKeys = 0;
+
+    this.snapshot = null;
+
+    // FPS-based quality scaling
+    this.fpsHistory = [];
+    this._fpsTimer = 0;
+
+    this.connectNetwork();
+
+    this.events.on('shutdown', () => {
+      try { this.socket?.disconnect(); } catch (e) { /* ignore */ }
+    });
+  }
+
+  // ----------------------------------------------------------------
+  // Networking
+  // ----------------------------------------------------------------
+  connectNetwork() {
+    this.socket = io({ transports: ['websocket', 'polling'] });
+    const s = this.socket;
+
+    s.on('init', (msg) => {
+      window.GAME_CFG = msg.cfg || window.GAME_CFG || defaultCfg();
+      this.cfg = window.GAME_CFG;
+      this.hud.cfg = this.cfg;
+      this.hud.setTeamNames(this.cfg);
+      this.hud.rebuildLegend(this.cfg);
+      this.hud.updateViewers(msg.tiktok);
+      (msg.players || []).forEach((p) => this.ensureView(p, true));
+      this.applyPortraitVersions(msg.portraitVersions || {});
+    });
+
+    s.on('s', (snap) => {
+      this.snapshot = snap;
+      this.hud.updateTop(snap, this.cfg);
+    });
+
+    s.on('e', (events) => {
+      if (!Array.isArray(events)) return;
+      for (const ev of events) this.handleEvent(ev);
+    });
+
+    s.on('disconnect', () => {
+      this.hud.viewerLine.setText('VEZA PREKINUTA - REKONEKCIJA...');
+    });
+  }
+
+  applyPortraitVersions(versions) {
+    for (const team of ['red', 'blue']) {
+      const v = versions[team] || 0;
+      if (v > 0) this.loadPortrait(team, v);
+    }
+  }
+
+  loadPortrait(team, v) {
+    fetch(`/api/portrait-path?team=${team}&v=${v}`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (!j.path) return;
+        const key = `portrait_${team}_v${v}`;
+        if (this.textures.exists(key)) {
+          this.hud.updatePortraitTextures(key, team);
+          return;
+        }
+        this.load.image(key, j.path);
+        this.load.once(`filecomplete-image-${key}`, () => this.hud.updatePortraitTextures(key, team));
+        this.load.start();
+      })
+      .catch(() => {});
+  }
+
+  // ----------------------------------------------------------------
+  // Player views
+  // ----------------------------------------------------------------
+  ensureView(p, instant = false) {
+    let view = this.views.get(p.id);
+    if (view) {
+      this.updateViewFromData(view, p);
+      return view;
+    }
+    view = this.freeViews.pop();
+    if (!view) {
+      view = {
+        id: p.id,
+        root: this.add.container(0, 0).setDepth(10),
+        glow: this.add.image(0, 0, 'glow_red'),
+        disc: this.add.image(0, 0, 'discblank'),
+        ring: this.add.image(0, 0, 'ring_red'),
+        hp: this.add.graphics(),
+        nameText: this.add.text(0, 0, '', {
+          fontFamily: FONT, fontSize: '20px', fill: '#ffffff',
+          stroke: '#04060c', strokeThickness: 4,
+        }).setOrigin(0.5),
+        lvl: this.add.text(0, 0, '', {
+          fontFamily: FONT, fontSize: '15px', fill: '#ffd23b',
+          stroke: '#04060c', strokeThickness: 3,
+        }).setOrigin(0.5),
+        wpn: this.add.image(0, 0, 'wpndot'),
+        crown: this.add.image(0, 0, 'crown').setVisible(false),
+        shield: this.add.image(0, 0, 'shield').setAlpha(0.8).setVisible(false),
+      };
+      view.root.add([view.glow, view.disc, view.ring, view.hp, view.nameText, view.lvl, view.wpn, view.crown, view.shield]);
+    } else {
+      view.root.setVisible(true).setAlpha(1).setScale(1);
+      view.crown.setVisible(false);
+      view.shield.setVisible(false);
+      view._shieldOn = false;
+      view._alive = true;
+      view._tierDraw = -1;
+      view._hpDraw = -1;
+      view.avatarKey = null; // stale texture of the previous occupant
+      view.disc.setTexture('discblank');
+      this.tweens.killTweensOf([view.disc, view.ring, view.nameText, view.lvl, view.shield, view.root]);
+    }
+    view.id = p.id;
+    view.nickname = p.name || '?';
+    view.sim = !!p.sim;
+    view.team = p.team || 'red';
+    view.radius = p.radius || 34;
+    view.x = p.x || W / 2;
+    view.y = p.y || H / 2;
+    view.tx = view.x;
+    view.ty = view.y;
+    view.hpTarget = p.hp != null ? p.hp : 100;
+    view.hpPct = view.hpTarget;
+    view.lvlTxt = p.lvl != null ? `L${p.lvl}` : '';
+    view.tier = p.tier != null ? p.tier : 0;
+    view.nameDirty = true;
+    view.scaleDirty = true;
+    view.avatarWanted = null;
+
+    if (p.avatar) this.queueAvatar(view, p.avatar);
+    else if (!view.avatarKey) this.setFallbackAvatar(view);
+
+    this.views.set(p.id, view);
+    return view;
+  }
+
+  /** Canvas display name: [SIM] suffix becomes a robot badge. */
+  displayName(view) {
+    const nm = view.nickname || '?';
+    return view.sim ? nm.replace(/\s*\[SIM\]\s*$/i, ' 🤖') : nm;
+  }
+
+  updateViewFromData(view, p) {
+    view.nickname = p.name || view.nickname;
+    view.sim = !!p.sim;
+    if (p.team && p.team !== view.team) this.setTeam(view, p.team);
+    if (p.radius && p.radius !== view.radius) {
+      view.radius = p.radius;
+      view.scaleDirty = true;
+    }
+    if (p.lvl != null) {
+      view.lvlTxt = `L${p.lvl}`;
+      view.nameDirty = true;
+    }
+    if (p.tier != null) view.tier = p.tier;
+    if (p.hp != null) view.hpTarget = p.hp;
+    if (p.avatar && p.avatar !== view.avatarWanted) this.queueAvatar(view, p.avatar);
+    view.nameDirty = true;
+  }
+
+  setTeam(view, team) {
+    view.team = team;
+    view.ring.setTexture('ring_' + team);
+    view.glow.setTexture('glow_' + team);
+    if (!view.avatarKey || !this.textures.exists(view.avatarKey)) this.setFallbackAvatar(view);
+  }
+
+  setFallbackAvatar(view) {
+    const key = `fallback_${view.team}`;
+    if (!this.textures.exists(key)) buildAvatarDisc(this, key, null, 96, TEAM_COLOR[view.team]);
+    view.avatarKey = key;
+    view.disc.setTexture(key);
+    view.scaleDirty = true;
+  }
+
+  queueAvatar(view, url) {
+    if (!url) return;
+    view.avatarWanted = url;
+    if (this.avatars.has(url)) {
+      this.applyAvatar(view, this.avatars.get(url));
+      return;
+    }
+    this.avatarQueue.push({ viewId: view.id, url });
+    this.pumpAvatarQueue();
+  }
+
+  pumpAvatarQueue() {
+    if (this.avatarLoading >= 4) return;
+    const item = this.avatarQueue.shift();
+    if (!item) return;
+    const view = this.views.get(item.viewId);
+    if (!view || view.avatarWanted !== item.url) {
+      this.pumpAvatarQueue();
+      return;
+    }
+    this.avatarLoading++;
+
+    const finish = (srcKey) => {
+      this.avatarLoading--;
+      if (srcKey) {
+        this.avatars.set(item.url, srcKey);
+        const v = this.views.get(item.viewId);
+        if (v && v.avatarWanted === item.url) this.applyAvatar(v, srcKey);
+      }
+      this.pumpAvatarQueue();
+    };
+
+    if (item.url.startsWith('data:')) {
+      const key = 'avdata' + (++this.avatarKeys);
+      this.textures.addBase64(key, item.url);
+      let settled = false;
+      const onAdd = (k) => {
+        if (k !== key || settled) return;
+        settled = true;
+        this.textures.off(Phaser.Textures.Events.ADD, onAdd);
+        finish(key);
+      };
+      this.textures.on(Phaser.Textures.Events.ADD, onAdd);
+      this.time.delayedCall(2000, () => {
+        if (!settled) {
+          settled = true;
+          this.textures.off(Phaser.Textures.Events.ADD, onAdd);
+          finish(this.textures.exists(key) ? key : null);
+        }
+      });
+      return;
+    }
+
+    const key = 'avurl' + (++this.avatarKeys);
+    this.load.image(key, item.url);
+    let settled = false;
+    const onDone = (file) => {
+      if (file.key !== key || settled) return;
+      settled = true;
+      finish(this.textures.exists(key) ? key : null);
+    };
+    this.load.once(Phaser.Loader.Events.FILE_COMPLETE, onDone);
+    this.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, onDone);
+    this.load.start();
+    this.time.delayedCall(10000, () => {
+      if (!settled) {
+        settled = true;
+        finish(null);
+      }
+    });
+  }
+
+  applyAvatar(view, srcKey) {
+    const size = view.radius >= 50 ? 120 : 96;
+    const key = `av_${view.id}_${size}`;
+    buildAvatarDisc(this, key, srcKey, size, TEAM_COLOR[view.team]);
+    view.avatarKey = key;
+    view.disc.setTexture(key);
+    view.scaleDirty = true;
+    // pop-in
+    view.disc.setScale(view.disc.scale * 0.6);
+    this.tweens.add({ targets: view.disc, scale: view.disc.scale / 0.6, duration: 200, ease: 'Back.easeOut' });
+  }
+
+  // ----------------------------------------------------------------
+  // Events
+  // ----------------------------------------------------------------
+  handleEvent(ev) {
+    switch (ev.t) {
+      case 'pjoin': {
+        const view = this.ensureView({
+          id: ev.id, name: ev.name, team: ev.team, sim: ev.sim,
+          lvl: ev.lvl, radius: ev.r, x: ev.x, y: ev.y, avatar: ev.avatar,
+        });
+        view.root.setScale(0.2);
+        this.tweens.add({ targets: view.root, scale: 1, duration: 320, ease: 'Back.easeOut' });
+        break;
+      }
+      case 'pavatar': {
+        const view = this.views.get(ev.id);
+        if (view) this.queueAvatar(view, ev.avatar);
+        break;
+      }
+      case 'pleave': {
+        const view = this.views.get(ev.id);
+        if (view) {
+          this.views.delete(ev.id);
+          this.tweens.add({
+            targets: view.root, alpha: 0, scale: 0.4, duration: 260,
+            onComplete: () => {
+              view.root.setVisible(false).setAlpha(1).setScale(1);
+              this.freeViews.push(view);
+            },
+          });
+        }
+        break;
+      }
+      case 'switch': {
+        const view = this.views.get(ev.id);
+        if (view) {
+          this.setTeam(view, ev.team);
+          this.fx.upgradeGlow(view, ev.team);
+          this.hud.announce(`${view.nickname} MENJA TIM!`, ev.team);
+        }
+        break;
+      }
+      case 'wpn': {
+        const view = this.views.get(ev.id);
+        if (view) {
+          this.fx.upgradeGlow(view, view.team);
+          this.hud.feedSpecial(`🔫 ${view.nickname.slice(0, 12)} → ${ev.name}`, view.team);
+          SFX.upgrade();
+        }
+        break;
+      }
+      case 'upgfx': {
+        const view = this.views.get(ev.id);
+        if (view) this.fx.upgradeGlow(view, view.team);
+        break;
+      }
+      case 'lvl': {
+        const view = this.views.get(ev.id);
+        if (view) {
+          view.lvlTxt = `L${ev.l}`;
+          view.nameDirty = true;
+          this.fx.levelUp(view.x, view.y - view.radius - 12);
+        }
+        break;
+      }
+      case 'shot': {
+        this.fx.shot(ev, this.cfg?.weapons);
+        SFX.shoot();
+        break;
+      }
+      case 'dmg': this.fx.damageNumber(ev.id, ev.n, (id) => this.views.get(id)); break;
+      case 'kill': {
+        const view = this.views.get(ev.id);
+        if (view) {
+          this.fx.explosion(ev.x, ev.y, view.radius, view.team, 1.2);
+          SFX.kill();
+        }
+        break;
+      }
+      case 'respawn': {
+        const view = this.views.get(ev.id);
+        if (view) {
+          view.tx = ev.x; view.ty = ev.y;
+          view.x = ev.x; view.y = ev.y;
+          this.fx.respawnFx(ev.x, ev.y, view.team);
+        }
+        break;
+      }
+      case 'boom': {
+        this.fx.boom(ev);
+        if (ev.k === 'thunder') SFX.thunder(); else SFX.boom();
+        break;
+      }
+      case 'beam': this.fx.beam(ev); SFX.boom(); break;
+      case 'heal': this.fx.heal(ev); SFX.upgrade(); break;
+      case 'sp': {
+        this.fx.specialStart(ev);
+        this.hud.feedSpecial(`⚡ ${ev.user}: ${spName(this.cfg, ev.k)}`, ev.team);
+        SFX.special();
+        break;
+      }
+      case 'gift': {
+        this.hud.announce(`🎁 ${ev.name}: ${ev.gift} (+${ev.dia}💠)${ev.sim ? ' [SIM]' : ''}`, 'gift');
+        const view = this.views.get(ev.id);
+        if (view) this.fx.upgradeGlow(view, ev.team);
+        SFX.gift();
+        break;
+      }
+      case 'ann': this.hud.announce(ev.text, ev.kind); break;
+      case 'lb': this.hud.updateLeaderboard(ev.rows); break;
+      case 'stats': {
+        this.hud.updateViewers({
+          state: ev.ts, username: ev.tu, viewerCount: ev.vc, roomLikes: ev.rl, sim: ev.sim,
+        });
+        break;
+      }
+      case 'tt': {
+        this.hud.updateViewers({ state: ev.state, username: ev.username, viewerCount: ev.vc });
+        break;
+      }
+      case 'phase': {
+        if (ev.phase === 'countdown') {
+          this.hud.hideResults();
+          this.hud.big(`MEČ ${ev.n}`, 'PRIPREMA...', '#ffffff', 900);
+          SFX.match();
+        } else if (ev.phase === 'fighting') {
+          this.hud.big('BORBA!', '', '#ff3b4e', 800);
+          SFX.match();
+        } else if (ev.phase === 'results') {
+          this.hud.showResults(ev);
+          SFX.match();
+        } else if (ev.phase === 'paused') {
+          this.hud.big('PAUZA', '', '#c6d4f0', 800);
+        }
+        break;
+      }
+      case 'reset': {
+        for (const view of this.views.values()) {
+          view.hpPct = 100;
+          view.hpTarget = 100;
+        }
+        this.hud.hideResults();
+        break;
+      }
+      case 'portrait': this.loadPortrait(ev.team, ev.v); break;
+      default: break;
+    }
+  }
+
+  // ----------------------------------------------------------------
+  // Per-frame update
+  // ----------------------------------------------------------------
+  update(time, delta) {
+    // ---- quality auto scaling ----
+    this._fpsTimer += delta;
+    if (this._fpsTimer > 2500) {
+      this._fpsTimer = 0;
+      const fps = Math.round(this.game.loop.actualFps);
+      this.fpsHistory.push(fps);
+      if (this.fpsHistory.length > 4) this.fpsHistory.shift();
+      const mode = this.cfg?.perf?.quality ?? 'auto';
+      if (mode === 'low' && !quality.low) {
+        quality.level = 2;
+        quality.low = true;
+        this.applyQualityLevel();
+      } else if (mode === 'auto') {
+        const avg = this.fpsHistory.reduce((a, b) => a + b, 0) / this.fpsHistory.length;
+        if (avg < 25 && quality.level < 2) {
+          quality.level++;
+          quality.low = true;
+          this.applyQualityLevel();
+        }
+      }
+    }
+
+    // ---- apply latest snapshot ----
+    const snap = this.snapshot;
+    if (snap) {
+      const seen = new Set();
+      for (const row of snap.ps) {
+        const id = row[0];
+        seen.add(id);
+        let view = this.views.get(id);
+        if (!view) {
+          view = this.ensureView({
+            id, name: '?',
+            team: row[1] < this.cfg?.combat?.arenaWidth / 2 ? 'red' : 'blue',
+            x: row[1], y: row[2], radius: row[4],
+          });
+        }
+        view.tx = row[1];
+        view.ty = row[2];
+        view.hpTarget = row[3];
+        if (row[4] && row[4] !== view.radius) {
+          view.radius = row[4];
+          view.scaleDirty = true;
+        }
+        view.tier = row[5];
+        view.flags = row[6];
+      }
+      for (const [id, view] of this.views) {
+        view.root.setVisible(seen.has(id));
+      }
+    }
+
+    const k = Math.min(1, delta / 90);
+    const crownCandidates = [];
+    for (const view of this.views.values()) {
+      if (!view.root.visible) continue;
+      view.x += (view.tx - view.x) * k;
+      view.y += (view.ty - view.y) * k;
+      view.hpPct += ((view.hpTarget ?? 100) - view.hpPct) * Math.min(1, k * 1.6);
+      view.root.setPosition(Math.round(view.x), Math.round(view.y));
+
+      if (view.scaleDirty) {
+        const d = view.radius * 2;
+        view.disc.setDisplaySize(d, d);
+        view.ring.setDisplaySize(d + 10, d + 10);
+        view.ring.setTexture(view.team === 'blue' ? 'ring_blue' : 'ring_red');
+        view.glow.setDisplaySize(d * 2.1, d * 2.1);
+        view.glow.setTexture(view.team === 'blue' ? 'glow_blue' : 'glow_red');
+        view.glow.setAlpha(0.55);
+        view.shield.setDisplaySize(d * 1.3, d * 1.3);
+        view.scaleDirty = false;
+      }
+
+      if (view.nameDirty) {
+        const nm = this.displayName(view);
+        view.nameText.setText(nm.length > 13 ? nm.slice(0, 13) : nm);
+        view.nameText.y = view.radius + 8;
+        view.lvl.setText(view.lvlTxt || '');
+        view.lvl.y = -view.radius - 18;
+        view.nameDirty = false;
+      }
+
+      // hp bar
+      if (Math.abs((view._hpDraw ?? -1) - view.hpPct) > 1.5) {
+        view._hpDraw = view.hpPct;
+        const g = view.hp;
+        g.clear();
+        const w = view.radius * 2;
+        const y = -view.radius - 10;
+        g.fillStyle(0x000000, 0.55);
+        g.fillRect(-w / 2, y - 4, w, 9);
+        const pct = Math.max(0, Math.min(100, view.hpPct)) / 100;
+        g.fillStyle(pct > 0.5 ? 0x43e97b : pct > 0.25 ? 0xffd23b : 0xff3b4e, 1);
+        g.fillRect(-w / 2 + 1, y - 3, (w - 2) * pct, 7);
+        g.lineStyle(1, 0x0a0f1e, 0.9);
+        g.strokeRect(-w / 2, y - 4, w, 9);
+      }
+
+      // weapon dot + tier tint
+      const tier = view.tier || 0;
+      view.wpn.setPosition(view.radius + 5, view.radius - 8);
+      if (tier !== (view._tierDraw ?? -1)) {
+        view._tierDraw = tier;
+        if (tier >= 7) view.wpn.setTint(0xff3860);
+        else if (tier >= 5) view.wpn.setTint(0xff9a3b);
+        else if (tier >= 3) view.wpn.setTint(0xffd23b);
+        else if (tier >= 1) view.wpn.setTint(0xaaff7b);
+        else view.wpn.setTint(0xffffff);
+      }
+      view.wpn.setVisible(!quality.low || tier >= 5);
+
+      // shield bubble
+      const shieldOn = (view.flags & 2) !== 0;
+      if (shieldOn !== (view._shieldOn ?? false)) {
+        view._shieldOn = shieldOn;
+        view.shield.setVisible(shieldOn);
+        if (shieldOn) this.tweens.add({ targets: view.shield, alpha: { from: 0.9, to: 0.45 }, duration: 500, yoyo: true, repeat: -1 });
+        else {
+          this.tweens.killTweensOf(view.shield);
+          view.shield.setAlpha(0.8);
+        }
+      }
+
+      // alive / dead dimming
+      const alive = (view.flags & 1) !== 0;
+      if (!alive && view._alive !== false) {
+        view._alive = false;
+        view.disc.setAlpha(0.15);
+        view.ring.setAlpha(0.15);
+        view.nameText.setAlpha(0.15);
+        view.lvl.setAlpha(0.15);
+      } else if (alive && view._alive === false) {
+        view._alive = true;
+        view.disc.setAlpha(1);
+        view.ring.setAlpha(1);
+        view.nameText.setAlpha(1);
+        view.lvl.setAlpha(1);
+      }
+
+      if (view.radius >= 46) crownCandidates.push(view);
+      // hide small names in low quality
+      view.nameText.setVisible(!(quality.low && view.radius < 40));
+    }
+
+    // crown the biggest fighter
+    crownCandidates.sort((a, b) => b.radius - a.radius);
+    for (const view of crownCandidates) view.crown.setVisible(false);
+    if (crownCandidates[0] && !quality.low) {
+      const v = crownCandidates[0];
+      v.crown.setVisible(true);
+      v.crown.setPosition(0, -v.radius - 22);
+      v.crown.setDisplaySize(v.radius * 0.9, v.radius * 0.65);
+    }
+  }
+
+  applyQualityLevel() {
+    const hideGlows = quality.level >= 2;
+    for (const view of this.views.values()) view.glow.setVisible(!hideGlows);
+    this.hud.announce('PERFORMANS MOD', 'match');
+  }
+}
+
+function spName(cfg, k) {
+  return cfg?.specials?.[k]?.name || k.toUpperCase();
+}
+
+function defaultCfg() {
+  return {
+    teams: { red: { name: 'SAIČIĆ' }, blue: { name: 'VUČIĆ' } },
+    weapons: [],
+    gifts: { legend: [] },
+    specials: {},
+    combat: { arenaWidth: W, arenaHeight: H, battleTop: 360, battleBottom: 1540 },
+    perf: { quality: 'auto' },
+  };
+}
+
+// ----------------------------------------------------------------
+// Boot
+// ----------------------------------------------------------------
+window.addEventListener('DOMContentLoaded', () => {
+  // sound preference + audio unlock (autoplay policy)
+  try {
+    SFX.setEnabled(localStorage.getItem('svv_sfx') !== '0');
+  } catch (e) { /* ignore */ }
+  window.addEventListener('svv-unlock-audio', () => SFX.unlock());
+  window.addEventListener('svv-toggle-sound', () => {
+    SFX.setEnabled(!SFX.enabled);
+    const btn = document.getElementById('sndBtn');
+    if (btn) btn.textContent = SFX.enabled ? '🔊' : '🔇';
+  });
+  const sndBtn = document.getElementById('sndBtn');
+  if (sndBtn) sndBtn.textContent = SFX.enabled ? '🔊' : '🔇';
+
+  const start = () => {
+    new Phaser.Game({
+      type: Phaser.CANVAS,
+      parent: 'game',
+      width: W,
+      height: H,
+      backgroundColor: '#04060c',
+      scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH,
+      },
+      render: { antialias: true, roundPixels: false },
+      fps: { target: 60, min: 30 },
+      scene: [BattleScene],
+    });
+  };
+
+  if (document.fonts && document.fonts.ready) {
+    Promise.all([
+      document.fonts.load('20px "Russo One"'),
+      document.fonts.ready,
+    ]).then(start).catch(start);
+  } else {
+    start();
+  }
+});

@@ -1,0 +1,35 @@
+{
+  "name": "saicic-vs-vucic",
+  "version": "1.0.0",
+  "description": "SAICIC VS VUCIC - TikTok LIVE mass battle arena (two-team real-time battle game with automatic viewer joining, likes, gifts and damage progression)",
+  "type": "module",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.mjs",
+    "stress": "node scripts/stress.mjs",
+    "zip": "node scripts/package-zip.mjs"
+  },
+  "keywords": [
+    "tiktok",
+    "tiktok-live",
+    "battle",
+    "phaser",
+    "socket.io",
+    "live-game"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@fontsource/russo-one": "^5.3.1",
+    "express": "^4.21.2",
+    "phaser": "^3.90.0",
+    "socket.io": "^4.8.1",
+    "tiktok-live-connector": "^2.6.0"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}
